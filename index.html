@@ -153,8 +153,42 @@ textarea{min-height:70px;resize:vertical}
 @media(max-width:600px){.cols,.form{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid,.days{grid-template-columns:22px repeat(31,minmax(0,1fr));gap:1px}.ml{font-size:10px}.cal{padding:10px}.days{display:none}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) auto}
 table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.hm{display:none!important}.stack tfoot td{padding-inline-start:0}.stack tfoot td::before{display:none}}
 </style>
+<style>
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.sel{min-height:44px;border-radius:999px;padding:0 14px;border:1.5px solid var(--line);background:var(--card);font-size:16px;max-width:100%}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.stat{background:var(--card);padding:10px 14px;box-shadow:0 0 0 .5px var(--line)}.stat small{display:block;font-size:13px;color:var(--mut)}.stat b{font-size:20px;font-weight:700;white-space:nowrap}
+.stat.hl{background:var(--zone)}
+tr.mrow,tr.mrow:hover{cursor:default;background:transparent}
+tr.mrow td{background:var(--zone);font-weight:700;font-size:14px;padding:8px 10px}
+tr.mrow td span{font-weight:400;color:var(--mut);margin-left:8px}
+.chip.ok{--c:var(--pos)}.chip.pend{--c:var(--sun)}.chip.can{--c:var(--mut)}
+tr.can td{color:var(--mut)}
+.sub2{display:block;font-size:13px;color:var(--mut);font-weight:400}
+.grp{grid-column:1/-1;font-size:14px;font-weight:750;color:var(--ink);border-bottom:1.5px solid var(--line);padding-bottom:6px;margin-top:8px}
+.grp:first-child{margin-top:0}
+.chk{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);font-weight:500;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;min-height:0;accent-color:var(--w2);margin:0}
+.dl{font-style:normal;font-size:13px;font-weight:650;margin-left:6px}
+.dl.up{color:var(--pos)}.dl.dn{color:var(--neg)}
+.ftab td:first-child{font-weight:600}.ftab tr.tot td{font-weight:800;border-top:1.5px solid var(--ink)}
+.ftab tr.sep td{color:var(--mut);font-weight:400;font-size:14px}
+.note{font-size:13px;color:var(--mut);margin:0}
+.dlg{width:min(680px,100%)}
+.mt{margin-top:10px}
+.linkbtn{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-weight:600;min-height:44px}
+@media(max-width:600px){
+#list .stack tbody tr:not(.mrow){display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--line)}
+#list .stack tbody tr:not(.mrow) td{display:block;padding:0;border:0;text-align:start}
+#list .stack tbody tr:not(.mrow) td::before{display:none}
+#list .stack tbody tr:not(.mrow) td:nth-child(2){order:-1;flex:1 1 100%;font-weight:650}
+#list .stack tbody tr:not(.mrow) td.pr{margin-left:auto;font-size:16px}
+#list .stack td.lbl::before{display:inline!important;content:attr(data-l) ' ';float:none;width:auto;margin:0;color:var(--mut)}
+#list .stack td.dt{color:var(--mut);font-size:14px}
+.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stack tr.mrow td{padding-inline-start:10px}.stack tr.mrow td::before{display:none}.sel{flex:1 1 140px}}
+</style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack tbody td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').tHead?.rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<style>artifact-sync,artifact-local{display:contents}</style></head>
+</head>
 <body>
 <header class="top">
   <div class="toprow">
@@ -190,6 +224,7 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
       <div class="mleg"><span style="--c:var(--w2)">Ingressos nets</span><span style="--c:var(--stone)">Despeses</span><span class="ln" style="--c:var(--sun)">Benefici acumulat</span></div>
     </div>
     <div class="fig" id="mfig"><svg id="msvg" role="img" aria-label="Ingressos i despeses per mes"></svg></div>
+    <div><button class="linkbtn" id="mtB" aria-expanded="false">Mostra la taula per mesos</button><div class="scroll" id="mtab" hidden></div></div>
   </div></section>
 
   <section class="band" style="padding-top:0"><div class="wrap cols">
@@ -197,12 +232,22 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <div class="panel"><h3>D'on vénen les reserves</h3><p class="mut small" style="margin:4px 0 0" id="chsub"></p><div class="bars" id="chans"></div></div>
   </div></section>
 
-  <section class="band" style="padding-top:0"><div class="wrap sec">
+  <section class="band" style="padding-top:0"><div class="wrap sec" id="reg">
+    <h2>Registre</h2>
     <div class="tabs" role="tablist">
-      <button class="tab" role="tab" id="tB" aria-selected="true">Reserves</button>
-      <button class="tab" role="tab" id="tE" aria-selected="false">Despeses</button>
-      <input class="search" id="q" type="search" placeholder="Cerca per hoste, concepte, canal…" aria-label="Cerca">
+      <button class="tab" role="tab" data-t="B">Reserves</button>
+      <button class="tab" role="tab" data-t="E">Despeses</button>
+      <button class="tab" role="tab" data-t="I">Altres ingressos</button>
+      <button class="tab" role="tab" data-t="F">Resum fiscal</button>
     </div>
+    <div class="toolbar" id="tools">
+      <input class="search" id="q" type="search" placeholder="Cerca…" aria-label="Cerca">
+      <select class="sel" id="f1" aria-label="Mes"></select>
+      <select class="sel" id="f2" aria-label="Filtre"></select>
+      <button class="btn solid" id="addX">+ Afegeix</button>
+      <button class="btn ghost" id="recB" hidden>Afegeix les fixes del mes</button>
+    </div>
+    <div class="stats" id="stats"></div>
     <div class="scroll" id="list"></div>
   </div></section>
 
@@ -219,6 +264,7 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
       <div class="acts" style="margin-top:16px">
         <button class="btn ghost" id="csvB">Exporta reserves (CSV)</button>
         <button class="btn ghost" id="csvE">Exporta despeses (CSV)</button>
+        <button class="btn ghost" id="csvI">Exporta altres ingressos (CSV)</button>
         <button class="btn ghost" id="copy">Copia el resum de l'any</button>
         <button class="btn ghost" id="bkB">Fes còpia de seguretat</button>
         <label class="btn ghost" style="display:inline-flex;align-items:center;color:inherit;font-size:16px;font-weight:650;cursor:pointer">Restaura una còpia<input type="file" id="bkR" accept=".json,application/json" hidden></label>
@@ -231,60 +277,87 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><h2 id="dt"></h2><form class="form" id="frm"></form><div class="dacts" id="dacts"></div></div></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tund">Desfés</button></div>
 
-<script id="state" type="application/json">null</script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MES = ['gen','feb','març','abr','maig','juny','jul','ag','set','oct','nov','des'];
 const MESL = ['gener','febrer','març','abril','maig','juny','juliol','agost','setembre','octubre','novembre','desembre'];
+const MESC = MESL.map(m=>m[0].toUpperCase()+m.slice(1));
 const CH = {Airbnb:'--air',Booking:'--bkg',Directe:'--dir',Altres:'--alt'};
-const CATS = ['Neteja i bugaderia','Subministraments','Manteniment','Impostos i taxes','Assegurances','Equipament','Amenities','Serveis professionals','Altres'];
+const CATS = ['Neteja i bugaderia','Subministraments','Manteniment','Impostos i taxes','Assegurances','Equipament','Amenities','Serveis professionals','Comissions i banc','Altres'];
+const ITIPUS = ["Extra cobrat a l'hoste",'Fiança retinguda','Indemnització','Subvenció','Altres'];
+const METB = ['Pagament de la plataforma','Transferència','Bizum','Efectiu','Targeta'];
+const METE = ['Domiciliació','Targeta','Transferència','Bizum','Efectiu'];
+const EST = {pendent:['Pendent de cobrar','pend'],cobrada:['Cobrada','ok'],cancel:['Cancel·lada','can']};
+const REC = {'':'No es repeteix',mensual:'Cada mes',trimestral:'Cada trimestre',anual:'Cada any'};
 const eur = (n, d=0) => (Math.round(n*10**d)/10**d).toLocaleString('ca-ES',{minimumFractionDigits:d,maximumFractionDigits:d}) + ' €';
+const eur2 = n => eur(n,2);
 const D = s => { const [y,m,d] = s.split('-').map(Number); return Date.UTC(y,m-1,d); };
 const iso = t => new Date(t).toISOString().slice(0,10);
 const DAY = 864e5;
 const uid = () => Math.random().toString(36).slice(2,9);
+const num = v => +v || 0;
 const nowISO = (() => { const n = new Date(); return iso(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())); })();
+const yOf = s => +String(s).slice(0,4), mOf = s => +String(s).slice(5,7)-1;
+const pl = (n,a,b) => `${n} ${n===1?a:b}`;
+const fd = s => s ? `${+s.slice(8,10)} ${MES[mOf(s)]}` : '';
 
-/* ---------- estat ---------- */
+/* ---------- dades ---------- */
+function migrate(s){
+  s.v=2; s.I=s.I||[]; s.B=s.B||[]; s.E=s.E||[]; s.settings=s.settings||{};
+  s.B.forEach(b=>{ if(!b.estat) b.estat=b.out<=nowISO?'cobrada':'pendent'; b.menors=num(b.menors); b.neteja=num(b.neteja); b.valor=num(b.valor);
+    ['cobrat','metode','codi','pais','contacte','reservat','notes'].forEach(k=>b[k]=b[k]||''); });
+  s.E.forEach(e=>{ if(e.iva===undefined) e.iva=0; if(e.ded===undefined) e.ded=true; if(e.pagada===undefined) e.pagada=true;
+    ['prov','metode','rec','bid','notes'].forEach(k=>e[k]=e[k]||''); });
+  s.I.forEach(i=>{ ['tipus','bid','notes'].forEach(k=>i[k]=i[k]||''); });
+  return s;
+}
 function sample(){
-  const raw=[[1,3,2,2,'Booking',85,'Laura M.'],[1,17,2,4,'Airbnb',90,'Jordi P.'],[2,7,2,2,'Airbnb',85,'Hannah K.'],[2,14,3,2,'Directe',95,'Marta i Pau'],[2,27,2,3,'Booking',85,'Pierre L.'],[3,6,3,4,'Airbnb',95,'Família Roig'],[3,20,2,2,'Booking',90,'Sofia B.'],[3,28,4,4,'Airbnb',110,'Thomas W.'],[4,2,4,5,'Directe',115,'Família Vidal'],[4,17,2,2,'Airbnb',95,'Elena C.'],[4,24,3,4,'Booking',100,'Mark D.'],[5,1,3,4,'Airbnb',105,'Anna F.'],[5,15,2,2,'Booking',100,'Lucas R.'],[5,22,5,3,'Airbnb',100,'Ingrid S.'],[6,5,3,4,'Booking',115,'Carles T.'],[6,12,7,5,'Airbnb',120,'Família Müller'],[6,23,3,4,'Directe',125,'Núria G.'],[7,1,7,5,'Airbnb',135,'Família Dubois'],[7,10,5,4,'Booking',135,'Oriol M.'],[7,18,7,5,'Airbnb',140,'Emma J.'],[7,27,5,4,'Directe',135,'Família Puig'],[8,1,7,5,'Airbnb',145,'Família Rossi'],[8,9,7,4,'Booking',145,'Jan V.'],[8,17,6,5,'Airbnb',145,'Família Smith'],[8,24,6,4,'Airbnb',140,'Clara N.'],[9,4,3,2,'Booking',115,'David H.'],[9,11,3,4,'Airbnb',110,'Montse A.'],[9,25,4,3,'Directe',110,'Grup ciclista'],[10,9,3,4,'Airbnb',100,'Paula E.'],[10,23,3,2,'Booking',95,'Nils O.'],[10,30,3,4,'Airbnb',105,'Família Serra'],[11,13,2,2,'Booking',90,'Iris K.'],[11,27,3,4,'Airbnb',95,'Xavier L.'],[12,5,3,4,'Directe',100,'Família Mas'],[12,26,6,5,'Airbnb',130,'Família Ortega']];
-  const pct={Airbnb:15.5,Booking:15,Directe:0};
-  const B=raw.map(([m,d,n,g,c,p,h])=>{const a=iso(Date.UTC(2026,m-1,d)),imp=n*p+50;return{id:uid(),hoste:h,canal:c,in:a,out:iso(D(a)+n*DAY),pers:g,imp,com:Math.round(imp*pct[c])/100,notes:''}});
-  const E=[];const ex=(m,d,c,k,i)=>E.push({id:uid(),data:iso(Date.UTC(2026,m-1,d)),concepte:c,cat:k,imp:i,notes:''});
+  const raw=[[1,3,2,2,'Booking',85,'Laura M.','Espanya'],[1,17,2,4,'Airbnb',90,'Jordi P.','Espanya'],[2,7,2,2,'Airbnb',85,'Hannah K.','Alemanya'],[2,14,3,2,'Directe',95,'Marta i Pau','Espanya'],[2,27,2,3,'Booking',85,'Pierre L.','França'],[3,6,3,4,'Airbnb',95,'Família Roig','Espanya'],[3,20,2,2,'Booking',90,'Sofia B.','Itàlia'],[3,28,4,4,'Airbnb',110,'Thomas W.','Regne Unit'],[4,2,4,5,'Directe',115,'Família Vidal','Espanya'],[4,17,2,2,'Airbnb',95,'Elena C.','Espanya'],[4,24,3,4,'Booking',100,'Mark D.','Països Baixos'],[5,1,3,4,'Airbnb',105,'Anna F.','Espanya'],[5,15,2,2,'Booking',100,'Lucas R.','França'],[5,22,5,3,'Airbnb',100,'Ingrid S.','Suècia'],[6,5,3,4,'Booking',115,'Carles T.','Espanya'],[6,12,7,5,'Airbnb',120,'Família Müller','Alemanya'],[6,23,3,4,'Directe',125,'Núria G.','Espanya'],[7,1,7,5,'Airbnb',135,'Família Dubois','França'],[7,10,5,4,'Booking',135,'Oriol M.','Espanya'],[7,18,7,5,'Airbnb',140,'Emma J.','Regne Unit'],[7,27,5,4,'Directe',135,'Família Puig','Espanya'],[8,1,7,5,'Airbnb',145,'Família Rossi','Itàlia'],[8,9,7,4,'Booking',145,'Jan V.','Bèlgica'],[8,17,6,5,'Airbnb',145,'Família Smith','Regne Unit'],[8,24,6,4,'Airbnb',140,'Clara N.','Espanya'],[9,4,3,2,'Booking',115,'David H.','Irlanda'],[9,11,3,4,'Airbnb',110,'Montse A.','Espanya'],[9,25,4,3,'Directe',110,'Grup ciclista','Espanya'],[10,9,3,4,'Airbnb',100,'Paula E.','Espanya'],[10,23,3,2,'Booking',95,'Nils O.','Noruega'],[10,30,3,4,'Airbnb',105,'Família Serra','Espanya'],[11,13,2,2,'Booking',90,'Iris K.','Alemanya'],[11,27,3,4,'Airbnb',95,'Xavier L.','Espanya'],[12,5,3,4,'Directe',100,'Família Mas','Espanya'],[12,26,6,5,'Airbnb',130,'Família Ortega','Espanya']];
+  const pct={Airbnb:15.5,Booking:15,Directe:0}, met={Airbnb:METB[0],Booking:METB[0],Directe:METB[1]};
+  const B=raw.map(([m,d,n,g,c,p,h,pa],i)=>{const a=iso(Date.UTC(2026,m-1,d)),o=iso(D(a)+n*DAY),imp=n*p+50,fam=/Família/.test(h);
+    return{id:uid(),hoste:h,canal:c,in:a,out:o,pers:g,menors:fam?2:0,imp,neteja:50,com:Math.round(imp*pct[c])/100,estat:o<=nowISO?'cobrada':'pendent',cobrat:o<=nowISO?iso(D(a)+DAY):'',metode:met[c],codi:c==='Directe'?'':(c==='Airbnb'?'HM':'BK')+(48213+i*137),pais:pa,contacte:'',reservat:iso(D(a)-(10+(i*17)%60)*DAY),valor:o<=nowISO?(i%4===3?4:5):0,notes:''}});
+  B.push({id:uid(),hoste:'Rafael T.',canal:'Booking',in:'2026-10-16',out:'2026-10-19',pers:2,menors:0,imp:95,neteja:0,com:14.25,estat:'cancel',cobrat:'2026-10-16',metode:METB[0],codi:'BK52901',pais:'Portugal',contacte:'',reservat:'2026-09-02',valor:0,notes:'Cancel·lació tardana: es cobra la primera nit'});
+  const E=[];const ex=(m,d,c,k,i,o={})=>E.push({id:uid(),data:iso(Date.UTC(2026,m-1,d)),concepte:c,cat:k,imp:i,prov:'',iva:21,ded:true,metode:'Domiciliació',pagada:true,rec:'',bid:'',notes:'',...o});
   const llum=[78,72,61,50,46,64,92,96,70,52,58],aigua=[19,18,22,24,26,29,34,36,27,22,20];
   for(let m=1;m<=11;m++){
-    ex(m,5,'Llum',CATS[1],llum[m-1]);ex(m,8,'Aigua',CATS[1],aigua[m-1]);ex(m,2,'Fibra i mòbil',CATS[1],35);
-    const s=B.filter(b=>+b.in.slice(5,7)===m).length; if(s) ex(m,28,`Neteja i bugaderia (${s} sortides)`,CATS[0],s*45);
+    ex(m,5,'Llum',CATS[1],llum[m-1],{prov:'Companyia elèctrica',rec:'mensual'});ex(m,8,'Aigua',CATS[1],aigua[m-1],{prov:'Aigües municipals',iva:10,rec:'mensual'});ex(m,2,'Fibra i mòbil',CATS[1],35,{prov:'Operadora',rec:'mensual'});
+    const s=B.filter(b=>b.estat!=='cancel'&&mOf(b.in)===m-1).length; if(s) ex(m,28,`Neteja i bugaderia (${s} sortides)`,CATS[0],s*45,{prov:'Neteges del Camp',metode:'Transferència',pagada:m<11});
   }
-  [1,4,7,10].forEach(m=>{ex(m,12,'Reposició amenities i cafè',CATS[6],m===7?95:60);ex(m,20,'Gestoria trimestral',CATS[7],60)});
-  ex(3,15,'Assegurança de la llar',CATS[4],290);ex(5,10,'Taxa d\'escombraries',CATS[3],140);ex(9,18,'IBI',CATS[3],380);
-  ex(6,3,'Revisió aire condicionat',CATS[2],120);ex(10,14,'Reparació persiana',CATS[2],85);ex(5,6,'Joc de llençols i tovalloles',CATS[5],210);
-  return {v:1,sample:true,settings:{name:'La Caseta',reg:'',tax:1,cap:5,cA:15.5,cB:15},B,E};
+  [1,4,7,10].forEach(m=>{ex(m,12,'Reposició amenities i cafè',CATS[6],m===7?95:60,{prov:'Supermercat',iva:10,metode:'Targeta'});ex(m,20,'Gestoria trimestral',CATS[7],60,{prov:'Gestoria',rec:'trimestral'})});
+  ex(3,15,'Assegurança de la llar',CATS[4],290,{prov:'Asseguradora',iva:0,rec:'anual'});ex(5,10,"Taxa d'escombraries",CATS[3],140,{prov:'Ajuntament',iva:0,rec:'anual'});ex(9,18,'IBI',CATS[3],380,{prov:'Ajuntament',iva:0,rec:'anual'});
+  ex(6,3,'Revisió aire condicionat',CATS[2],120,{prov:'Clima Valls',metode:'Transferència'});
+  const rossi=B.find(b=>b.hoste==='Família Rossi');
+  ex(8,10,'Reposició de got i plats trencats',CATS[5],32,{metode:'Targeta',bid:rossi.id});
+  ex(10,14,'Reparació persiana',CATS[2],85,{prov:'Fusteria',metode:'Efectiu',ded:true});ex(5,6,'Joc de llençols i tovalloles',CATS[5],210,{prov:'Botiga de roba de llar',metode:'Targeta'});
+  const I=[{id:uid(),data:'2026-08-08',concepte:'Late check-out',tipus:ITIPUS[0],imp:20,bid:rossi.id,notes:''},{id:uid(),data:'2026-08-08',concepte:'Plats trencats',tipus:ITIPUS[1],imp:30,bid:rossi.id,notes:'Descomptat de la fiança'}];
+  return {v:2,sample:true,settings:{name:'La Caseta',reg:'',tax:1,cap:5,cA:15.5,cB:15},B,E,I};
 }
-let S; try{S=JSON.parse($('state').textContent)}catch(e){S=null}
-if(!S){ try{const l=localStorage.getItem('hut-comptes');if(l)S=JSON.parse(l)}catch(e){} }
-if(!S) S=sample();
+let S=null; try{const l=localStorage.getItem('hut-comptes');if(l)S=JSON.parse(l)}catch(e){}
+S=migrate(S||sample());
 let year=(()=>{try{return +localStorage.getItem('hut-year')||0}catch(e){return 0}})()||new Date().getFullYear();
-let lim=12, tab=location.hash==='#despeses'?'E':'B', undo=null;
+let tab=({'#despeses':'E','#ingressos':'I','#fiscal':'F'})[location.hash]||'B', undo=null, M=[], showAll=false;
 
-/* ---------- desar ---------- */
 function status(t){ $('status').textContent = t || 'Les dades es guarden en aquest dispositiu'; }
-function save(){
-  try{localStorage.setItem('hut-comptes',JSON.stringify(S));status()}catch(e){status('No s\'ha pogut desar: el navegador no deixa guardar dades')}
-}
+function save(){ try{localStorage.setItem('hut-comptes',JSON.stringify(S));status()}catch(e){status("No s'ha pogut desar: el navegador no deixa guardar dades")} }
 function commit(){render();save()}
 
 /* ---------- càlculs ---------- */
 const nights=b=>Math.max(0,Math.round((D(b.out)-D(b.in))/DAY));
-const net=b=>(+b.imp||0)-(+b.com||0);
-const taxOf=b=>(+b.pers||0)*nights(b)*(+S.settings.tax||0);
+const net=b=>num(b.imp)-num(b.com);
+const act=b=>b.estat!=='cancel';
+const taxOf=b=>act(b)?Math.max(0,num(b.pers)-num(b.menors))*nights(b)*num(S.settings.tax):0;
+const bName=id=>{const b=S.B.find(x=>x.id===id);return b?`${b.hoste} (${fd(b.in)})`:''};
+const linkedE=id=>S.E.filter(e=>e.bid===id).reduce((s,e)=>s+num(e.imp),0);
+const linkedI=id=>S.I.filter(i=>i.bid===id).reduce((s,i)=>s+num(i.imp),0);
+const base=e=>num(e.imp)/(1+num(e.iva)/100), quota=e=>num(e.imp)-base(e);
 function calc(y){
   const days=(Date.UTC(y+1,0,1)-Date.UTC(y,0,1))/DAY;
   const m=Array.from({length:12},()=>({inc:0,exp:0,n:0}));
-  const map={}; let inc=0,gross=0,n=0,fut=0,tax=0,stays=0; const ch={};
+  const map={}; let inc=0,gross=0,n=0,fut=0,tax=0,stays=0,com=0,oth=0,can=0; const ch={};
   for(const b of S.B){
+    if(!act(b)){ if(yOf(b.in)===y){const v=net(b);inc+=v;m[mOf(b.in)].inc+=v;com+=num(b.com);can++} continue; }
     const k=nights(b); if(!k) continue; let inY=0;
     for(let t=D(b.in),i=0;i<k;i++,t+=DAY){
       const d=new Date(t); if(d.getUTCFullYear()!==y) continue;
@@ -292,28 +365,31 @@ function calc(y){
       if(iso(t)>=nowISO) fut++;
     }
     if(!inY) continue; const f=inY/k;
-    inc+=net(b)*f; gross+=(+b.imp||0)*f; n+=inY; tax+=taxOf(b)*f; stays+=f;
-    const c=ch[b.canal]||(ch[b.canal]={n:0,inc:0,com:0,cnt:0}); c.n+=inY;c.inc+=(+b.imp||0)*f;c.com+=(+b.com||0)*f;c.cnt+=f;
+    inc+=net(b)*f; gross+=num(b.imp)*f; com+=num(b.com)*f; n+=inY; tax+=taxOf(b)*f; stays+=f;
+    const c=ch[b.canal]||(ch[b.canal]={n:0,inc:0,com:0,cnt:0}); c.n+=inY;c.inc+=num(b.imp)*f;c.com+=num(b.com)*f;c.cnt+=f;
   }
-  let exp=0; const cat={};
-  for(const e of S.E){ if(+e.data.slice(0,4)!==y) continue; const v=+e.imp||0; exp+=v; m[+e.data.slice(5,7)-1].exp+=v; cat[e.cat]=(cat[e.cat]||0)+v; }
-  return {days,m,map,inc,gross,n,fut,tax,stays,ch,exp,cat,profit:inc-exp};
+  for(const i of S.I){ if(yOf(i.data)!==y) continue; const v=num(i.imp); inc+=v; oth+=v; m[mOf(i.data)].inc+=v; }
+  let exp=0,iva=0; const cat={};
+  for(const e of S.E){ if(yOf(e.data)!==y) continue; const v=num(e.imp); exp+=v; iva+=quota(e); m[mOf(e.data)].exp+=v; cat[e.cat]=(cat[e.cat]||0)+v; }
+  return {days,m,map,inc,gross,n,fut,tax,stays,ch,exp,cat,com,oth,can,iva,profit:inc-exp,any:inc||exp};
 }
 
 /* ---------- pintar ---------- */
+function delta(c,p,inv){ if(!p) return ''; const d=(c-p)/Math.abs(p)*100; if(!isFinite(d)) return ''; const good=inv?d<=0:d>=0; return `<em class="dl ${good?'up':'dn'}" title="respecte a ${year-1}">${d>=0?'+':''}${Math.round(d)}%</em>`; }
 function render(){
   try{localStorage.setItem('hut-year',year)}catch(e){}
-  const c=calc(year), st=S.settings;
-  $('pname').textContent=st.name||'El meu pis'; $('yr').textContent=year;
-  $('bigl').textContent=`Benefici net ${year}`; $('big').textContent=eur(c.profit);
+  const c=calc(year), p=calc(year-1), hp=!!p.any, st=S.settings;
+  $('pname').textContent=st.name||'La Caseta'; $('yr').textContent=year;
+  $('bigl').innerHTML=`Benefici net ${year}${hp?` <span style="opacity:.8">· ${year-1}: ${esc(eur(p.profit))}</span>`:''}`; $('big').textContent=eur(c.profit);
   $('big').style.color=c.profit<0?'var(--negh)':'';
   const occ=c.n/c.days*100, adr=c.n?c.gross/c.n:0, margin=c.inc?c.profit/c.inc*100:0;
-  const K=[['Ingressos nets',eur(c.inc),'després de comissions'],['Despeses',eur(c.exp),c.inc?Math.round(c.exp/c.inc*100)+'% dels ingressos':''],
-    ['Ocupació',Math.round(occ)+'%',`${c.n} de ${c.days} nits`],['Preu mitjà per nit',eur(adr),'brut'],
-    ['Marge',Math.round(margin)+'%',`${Math.round(c.stays)} estades`],['Taxa turística',eur(c.tax,2),'cobrada, a liquidar']];
-  $('kpis').innerHTML=K.map(k=>`<div class="kpi"><small>${k[0]}</small><b>${esc(k[1])}</b><i>${esc(k[2])}</i></div>`).join('');
+  const pocc=p.n/p.days*100, padr=p.n?p.gross/p.n:0;
+  const K=[['Ingressos nets',eur(c.inc),c.oth?`${eur(c.oth)} d'extres`:'després de comissions',hp&&delta(c.inc,p.inc)],
+    ['Despeses',eur(c.exp),c.inc?Math.round(c.exp/c.inc*100)+'% dels ingressos':'',hp&&delta(c.exp,p.exp,true)],
+    ['Ocupació',Math.round(occ)+'%',`${c.n} de ${c.days} nits`,hp&&delta(occ,pocc)],['Preu mitjà per nit',eur(adr),'brut',hp&&delta(adr,padr)],
+    ['Marge',Math.round(margin)+'%',`${Math.round(c.stays)} estades${c.can?` · ${c.can} cancel·l.`:''}`,''],['Taxa turística',eur2(c.tax),'cobrada, a liquidar','']];
+  $('kpis').innerHTML=K.map(k=>`<div class="kpi"><small>${k[0]}</small><b>${esc(k[1])}</b>${k[3]||''}<i>${esc(k[2])}</i></div>`).join('');
   $('occl').textContent=c.fut?`${c.fut} nits reservades a partir d'avui`:`${Math.round(occ)}% d'ocupació`;
-  // calendari
   $('days').innerHTML='<span></span>'+Array.from({length:31},(_,i)=>`<span>${(i+1)%5===0||i===0?i+1:''}</span>`).join('');
   let g='';
   for(let mo=0;mo<12;mo++){
@@ -329,21 +405,18 @@ function render(){
   }
   $('grid').innerHTML=g;
   $('leg').innerHTML=Object.keys(CH).map(k=>`<span style="--c:var(${CH[k]})">${k}</span>`).join('')+'<span style="--c:color-mix(in srgb,var(--wineink) 12%,transparent)">Cap de setmana lliure</span>';
-  // categories
   const cats=Object.entries(c.cat).sort((a,b)=>b[1]-a[1]), cmax=cats[0]?.[1]||1;
   $('catsub').textContent=c.exp?`${eur(c.exp)} en ${cats.length} categories · ${eur(c.n?c.exp/c.n:0)} per nit ocupada`:'';
   $('cats').innerHTML=cats.length?cats.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><span class="track"><i style="width:${v/cmax*100}%;--c:var(--stone)"></i></span><b>${eur(v)}</b></div>`).join(''):'<p class="mut">Encara no hi ha despeses aquest any.</p>';
-  // canals
   const chs=Object.entries(c.ch).sort((a,b)=>b[1].inc-a[1].inc), hmax=chs[0]?.[1].inc||1, tcom=chs.reduce((s,x)=>s+x[1].com,0);
   $('chsub').textContent=c.gross?`Comissions pagades: ${eur(tcom)} (${Math.round(tcom/c.gross*100)}% del brut)`:'';
   $('chans').innerHTML=chs.length?chs.map(([k,v])=>`<div class="bar"><span>${esc(k)} <span class="mut small">${Math.round(v.cnt)}</span></span><span class="track"><i style="width:${v.inc/hmax*100}%;--c:var(${CH[k]||'--alt'})"></i></span><b>${eur(v.inc)}</b></div>`).join(''):'<p class="mut">Encara no hi ha reserves aquest any.</p>';
   $('sampleBox').innerHTML=S.sample?`<div class="sample"><span>Ara veus <b>dades d'exemple</b> d'un any inventat. Esborra-les quan vulguis començar amb les teves.</span><button class="btn ghost" id="clr">Esborra l'exemple</button></div>`:'';
   $('mtitle').textContent=`Mes a mes · ${year}`;
-  M=c.m; draw(); list();
+  M=c.m; draw(); mtable(c); tools(); list();
   ['sName','sReg','sTax','sCap','sCA','sCB'].forEach((id,i)=>{const k=['name','reg','tax','cap','cA','cB'][i];if(document.activeElement!==$(id))$(id).value=st[k]??''});
 }
 
-let M=[];
 const svg=$('msvg');
 function draw(){
   const W=svg.clientWidth,H=svg.clientHeight; if(!W||!M.length) return;
@@ -358,128 +431,262 @@ function draw(){
     s+=`<rect x="${cx-w-1}" y="${y(x.inc)}" width="${w}" height="${y(0)-y(x.inc)}" rx="2" fill="var(--w2)"><title>${MESL[i]}: ingressos ${eur(x.inc)}</title></rect>`;
     s+=`<rect x="${cx+1}" y="${y(x.exp)}" width="${w}" height="${y(0)-y(x.exp)}" rx="2" fill="var(--stone)"><title>${MESL[i]}: despeses ${eur(x.exp)}</title></rect>`;
     s+=`<text x="${cx}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mut)">${narrow?MES[i][0].toUpperCase():MES[i]}</text>`;});
-  const pts=cum.map((v,i)=>`${L+bw*i+bw/2},${y(v)}`).join(' ');
-  s+=`<polyline points="${pts}" fill="none" stroke="var(--sun)" stroke-width="3" stroke-linejoin="round"/>`;
-  const li=11, lx=L+bw*li+bw/2; s+=`<circle cx="${lx}" cy="${y(cum[li])}" r="5" fill="var(--sun)"/>`;
-  if(!narrow) s+=`<text x="${lx-10}" y="${y(cum[li])-12}" text-anchor="end" font-size="13" font-weight="700" fill="var(--ink)">${eur(cum[li])}</text>`;
+  s+=`<polyline points="${cum.map((v,i)=>`${L+bw*i+bw/2},${y(v)}`).join(' ')}" fill="none" stroke="var(--sun)" stroke-width="3" stroke-linejoin="round"/>`;
+  const lx=L+bw*11+bw/2; s+=`<circle cx="${lx}" cy="${y(cum[11])}" r="5" fill="var(--sun)"/>`;
+  if(!narrow) s+=`<text x="${lx-10}" y="${y(cum[11])-12}" text-anchor="end" font-size="13" font-weight="700" fill="var(--ink)">${eur(cum[11])}</text>`;
   svg.innerHTML=s;
 }
 const ro=new ResizeObserver(draw); ro.observe(svg);
 
-function list(){
-  $('tB').setAttribute('aria-selected',tab==='B'); $('tE').setAttribute('aria-selected',tab==='E');
-  const q=$('q').value.trim().toLowerCase(), f=s=>!q||s.toLowerCase().includes(q);
-  const fd=s=>{const[y,m,d]=s.split('-');return `${+d} ${MES[+m-1]}`};
-  if(tab==='B'){
-    const rows=S.B.filter(b=>(b.in.startsWith(year)||b.out.startsWith(year))&&f(`${b.hoste} ${b.canal} ${b.notes}`)).sort((a,b)=>a.in<b.in?1:-1);
-    const t=rows.reduce((a,b)=>(a.n+=nights(b),a.i+=+b.imp||0,a.c+=+b.com||0,a.x+=taxOf(b),a),{n:0,i:0,c:0,x:0});
-    $('list').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Entrada</th><th>Hoste</th><th>Canal</th><th class="n">Nits</th><th class="n hm">Pers.</th><th class="n">Import</th><th class="n hm">Comissió</th><th class="n">Net</th><th class="n hm">Taxa</th></tr></thead><tbody>${rows.slice(0,lim).map(b=>`<tr data-b="${esc(b.id)}" tabindex="0"><td>${fd(b.in)} → ${fd(b.out)}</td><td>${esc(b.hoste)}</td><td><span class="chip" style="--c:var(${CH[b.canal]||'--alt'})">${esc(b.canal)}</span></td><td class="n">${nights(b)}</td><td class="n hm">${esc(b.pers)}</td><td class="n">${eur(+b.imp||0)}</td><td class="n hm">${eur(+b.com||0,2)}</td><td class="n"><b>${eur(net(b),2)}</b></td><td class="n hm">${eur(taxOf(b),2)}</td></tr>`).join('')}</tbody><tfoot><tr><td>${rows.length} reserves</td><td></td><td></td><td class="n">${t.n}</td><td></td><td class="n">${eur(t.i)}</td><td class="n">${eur(t.c)}</td><td class="n">${eur(t.i-t.c)}</td><td class="n">${eur(t.x,2)}</td></tr></tfoot></table>${rows.length>lim?`<button class="btn ghost more" id="more">Mostra'n ${rows.length-lim} més</button>`:''}`
-      :`<div class="empty">${q?'Cap reserva coincideix amb la cerca.':'Cap reserva aquest any. Afegeix-ne una amb «+ Reserva».'}</div>`;
-  }else{
-    const rows=S.E.filter(e=>e.data.startsWith(year)&&f(`${e.concepte} ${e.cat} ${e.notes}`)).sort((a,b)=>a.data<b.data?1:-1);
-    const t=rows.reduce((a,e)=>a+(+e.imp||0),0);
-    $('list').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Data</th><th>Concepte</th><th>Categoria</th><th class="n">Import</th></tr></thead><tbody>${rows.slice(0,lim).map(e=>`<tr data-e="${esc(e.id)}" tabindex="0"><td>${fd(e.data)}</td><td>${esc(e.concepte)}${e.notes?`<div class="mut small">${esc(e.notes)}</div>`:''}</td><td>${esc(e.cat)}</td><td class="n"><b>${eur(+e.imp||0,2)}</b></td></tr>`).join('')}</tbody><tfoot><tr><td>${rows.length} despeses</td><td></td><td></td><td class="n">${eur(t,2)}</td></tr></tfoot></table>${rows.length>lim?`<button class="btn ghost more" id="more">Mostra'n ${rows.length-lim} més</button>`:''}`
-      :`<div class="empty">${q?'Cap despesa coincideix amb la cerca.':'Cap despesa aquest any. Afegeix-ne una amb «+ Despesa».'}</div>`;
+function mtable(c){
+  let acc=0;
+  $('mtab').innerHTML=`<table class="stack mt"><thead><tr><th>Mes</th><th class="n">Nits</th><th class="n">Ocupació</th><th class="n">Ingressos</th><th class="n">Despeses</th><th class="n">Benefici</th><th class="n">Acumulat</th></tr></thead><tbody>${c.m.map((x,i)=>{acc+=x.inc-x.exp;const dm=new Date(Date.UTC(year,i+1,0)).getUTCDate();
+    return `<tr style="cursor:default"><td>${MESC[i]}</td><td class="n">${x.n}</td><td class="n">${Math.round(x.n/dm*100)}%</td><td class="n">${eur(x.inc)}</td><td class="n">${eur(x.exp)}</td><td class="n"><b style="color:${x.inc-x.exp<0?'var(--neg)':'inherit'}">${eur(x.inc-x.exp)}</b></td><td class="n">${eur(acc)}</td></tr>`}).join('')}</tbody>
+    <tfoot><tr><td>Total</td><td class="n">${c.n}</td><td class="n">${Math.round(c.n/c.days*100)}%</td><td class="n">${eur(c.inc)}</td><td class="n">${eur(c.exp)}</td><td class="n">${eur(c.profit)}</td><td></td></tr></tfoot></table>`;
+}
+
+/* ---------- registre ---------- */
+function tools(){
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.t===tab));
+  const fis=tab==='F';
+  ['q','f1','f2','addX'].forEach(id=>$(id).hidden=fis);
+  $('recB').hidden=tab!=='E';
+  const f1=$('f1').value;
+  $('f1').innerHTML=`<option value="">Tot l'any</option>`+MESC.map((m,i)=>`<option value="${i}">${m}</option>`).join(''); $('f1').value=f1;
+  const f2=$('f2').value; let o=[];
+  if(tab==='B') o=[['','Totes les reserves'],...Object.keys(CH).map(k=>['c:'+k,k]),...Object.entries(EST).map(([k,v])=>['e:'+k,v[0]])];
+  if(tab==='E') o=[['','Totes les despeses'],...CATS.map(k=>['k:'+k,k]),['p','Pendents de pagar'],['n','No deduïbles'],['r','Recurrents']];
+  if(tab==='I') o=[['','Tots els tipus'],...ITIPUS.map(k=>['t:'+k,k])];
+  $('f2').innerHTML=o.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join(''); $('f2').value=o.some(x=>x[0]===f2)?f2:'';
+  $('q').placeholder={B:'Cerca hoste, país, codi…',E:'Cerca concepte, proveïdor…',I:'Cerca concepte…'}[tab]||'';
+  $('addX').textContent={B:'+ Reserva',E:'+ Despesa',I:'+ Ingrés'}[tab]||'';
+  const fm=$('f1').value; $('recB').textContent=`Afegeix les fixes de ${fm===''?MESL[new Date().getMonth()]:MESL[+fm]}`;
+}
+const stat=(l,v,hl)=>`<div class="stat${hl?' hl':''}"><small>${l}</small><b>${esc(v)}</b></div>`;
+const LIM=40;
+function grouped(rows,mo,cols,rowFn,headFn){
+  const by={}; rows.forEach(r=>{(by[mo(r)]??=[]).push(r)});
+  let shown=0, out='';
+  for(const k of Object.keys(by).map(Number).sort((a,b)=>b-a)){
+    if(!showAll&&shown>=LIM) break;
+    out+=`<tr class="mrow"><td colspan="${cols}" data-l="">${MESC[k]}<span>${headFn(by[k])}</span></td></tr>`;
+    for(const r of by[k]){ if(!showAll&&shown>=LIM) break; out+=rowFn(r); shown++; }
   }
+  return {html:out,more:rows.length-shown};
+}
+function moreBtn(n){ return n>0?`<button class="btn ghost more" id="more" style="margin:14px auto 0;display:block">Mostra'n ${n} més</button>`:''; }
+function list(){
+  const q=$('q').value.trim().toLowerCase(), f1=$('f1').value, f2=$('f2').value, has=s=>!q||s.toLowerCase().includes(q);
+  if(tab==='F'){ fiscal(); return; }
+  if(tab==='B'){
+    const bm=b=>yOf(b.in)===year?mOf(b.in):0;
+    let rows=S.B.filter(b=>yOf(b.in)===year||(yOf(b.out)===year&&b.out.slice(5)!=='01-01'));
+    if(f1!=='') rows=rows.filter(b=>bm(b)===+f1);
+    if(f2.startsWith('c:')) rows=rows.filter(b=>b.canal===f2.slice(2)); if(f2.startsWith('e:')) rows=rows.filter(b=>b.estat===f2.slice(2));
+    rows=rows.filter(b=>has(`${b.hoste} ${b.canal} ${b.pais} ${b.codi} ${b.notes} ${b.contacte}`)).sort((a,b)=>a.in<b.in?1:-1);
+    const A=rows.filter(act), n=A.reduce((s,b)=>s+nights(b),0), gross=rows.reduce((s,b)=>s+num(b.imp),0), com=rows.reduce((s,b)=>s+num(b.com),0);
+    const pend=rows.filter(b=>b.estat==='pendent').reduce((s,b)=>s+net(b),0), vals=A.filter(b=>b.valor), ant=A.filter(b=>b.reservat);
+    $('stats').innerHTML=stat('Reserves',`${A.length}${rows.length>A.length?` + ${rows.length-A.length} canc.`:''}`)+stat('Nits',`${n}`)+stat('Estada mitjana',A.length?(n/A.length).toLocaleString('ca-ES',{maximumFractionDigits:1})+' nits':'—')
+      +stat('Ingrés brut',eur(gross))+stat('Comissions',eur(com))+stat('Net',eur(gross-com),1)+stat('Pendent de cobrar',eur(pend),pend>0)
+      +stat('Valoració mitjana',vals.length?(vals.reduce((s,b)=>s+b.valor,0)/vals.length).toLocaleString('ca-ES',{maximumFractionDigits:1})+' ★':'—')
+      +stat('Antelació mitjana',ant.length?Math.round(ant.reduce((s,b)=>s+(D(b.in)-D(b.reservat))/DAY,0)/ant.length)+' dies':'—');
+    const g=grouped(rows,bm,10,b=>`<tr data-b="${esc(b.id)}" tabindex="0" class="${act(b)?'':'can'}"><td class="dt">${fd(b.in)} → ${fd(b.out)}</td><td>${esc(b.hoste)}${b.pais||b.codi?`<span class="sub2">${esc([b.pais,b.codi].filter(Boolean).join(' · '))}</span>`:''}</td><td><span class="chip" style="--c:var(${CH[b.canal]||'--alt'})">${esc(b.canal)}</span></td><td><span class="chip ${EST[b.estat][1]}">${EST[b.estat][0]}</span></td><td class="n lbl">${act(b)?nights(b):'—'}</td><td class="n hm">${esc(b.pers)}</td><td class="n hm">${eur2(num(b.imp))}</td><td class="n hm">${eur2(num(b.com))}</td><td class="n pr"><b>${eur2(net(b))}</b></td><td class="n hm">${eur2(taxOf(b))}</td></tr>`,
+      r=>{const a=r.filter(act);return `${pl(a.length,'reserva','reserves')} · ${pl(a.reduce((s,b)=>s+nights(b),0),'nit','nits')} · ${eur(r.reduce((s,b)=>s+net(b),0))} nets`});
+    $('list').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Dates</th><th>Hoste</th><th>Canal</th><th>Estat</th><th class="n">Nits</th><th class="n hm">Pers.</th><th class="n hm">Import</th><th class="n hm">Comissió</th><th class="n">Net</th><th class="n hm">Taxa</th></tr></thead><tbody>${g.html}</tbody><tfoot><tr><td>${pl(rows.length,'reserva','reserves')}</td><td></td><td></td><td></td><td class="n">${n}</td><td class="hm"></td><td class="n hm">${eur(gross)}</td><td class="n hm">${eur(com)}</td><td class="n">${eur(gross-com)}</td><td class="n hm">${eur2(rows.reduce((s,b)=>s+taxOf(b),0))}</td></tr></tfoot></table>${moreBtn(g.more)}`
+      :`<div class="empty">${q||f1||f2?'Cap reserva coincideix amb el filtre.':'Cap reserva aquest any. Afegeix-ne una amb «+ Reserva».'}</div>`;
+  }else if(tab==='E'){
+    let rows=S.E.filter(e=>yOf(e.data)===year);
+    if(f1!=='') rows=rows.filter(e=>mOf(e.data)===+f1);
+    if(f2.startsWith('k:')) rows=rows.filter(e=>e.cat===f2.slice(2)); if(f2==='p') rows=rows.filter(e=>!e.pagada); if(f2==='n') rows=rows.filter(e=>!e.ded); if(f2==='r') rows=rows.filter(e=>e.rec);
+    rows=rows.filter(e=>has(`${e.concepte} ${e.cat} ${e.prov} ${e.notes}`)).sort((a,b)=>a.data<b.data?1:-1);
+    const t=rows.reduce((s,e)=>s+num(e.imp),0), bs=rows.reduce((s,e)=>s+base(e),0), dd=rows.filter(e=>e.ded).reduce((s,e)=>s+num(e.imp),0), pp=rows.filter(e=>!e.pagada).reduce((s,e)=>s+num(e.imp),0), c=calc(year);
+    $('stats').innerHTML=stat('Total',eur2(t),1)+stat('Base imposable',eur2(bs))+stat('IVA suportat',eur2(t-bs))+stat('Deduïble',eur2(dd))+stat('Pendent de pagar',eur2(pp),pp>0)+stat('Per nit ocupada',c.n?eur2(t/c.n):'—')+stat('Despeses',`${rows.length}`);
+    const g=grouped(rows,e=>mOf(e.data),6,e=>`<tr data-e="${esc(e.id)}" tabindex="0"><td class="dt">${fd(e.data)}</td><td>${esc(e.concepte)}${e.rec?' <span class="mut small">↻</span>':''}<span class="sub2">${esc([e.prov,e.bid&&bName(e.bid)?'Reserva: '+bName(e.bid):'',e.ded?'':'No deduïble'].filter(Boolean).join(' · '))}</span></td><td>${esc(e.cat)}</td><td class="n hm">${num(e.iva)}%</td><td>${e.pagada?'<span class="chip ok">Pagada</span>':'<span class="chip pend">Pendent</span>'}</td><td class="n pr"><b>${eur2(num(e.imp))}</b></td></tr>`,
+      r=>`${pl(r.length,'despesa','despeses')} · ${eur(r.reduce((s,e)=>s+num(e.imp),0))}`);
+    $('list').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Data</th><th>Concepte</th><th>Categoria</th><th class="n hm">IVA</th><th>Estat</th><th class="n">Import</th></tr></thead><tbody>${g.html}</tbody><tfoot><tr><td>${pl(rows.length,'despesa','despeses')}</td><td></td><td></td><td class="hm"></td><td></td><td class="n">${eur2(t)}</td></tr></tfoot></table>${moreBtn(g.more)}`
+      :`<div class="empty">${q||f1||f2?'Cap despesa coincideix amb el filtre.':'Cap despesa aquest any. Afegeix-ne una amb «+ Despesa».'}</div>`;
+  }else{
+    let rows=S.I.filter(i=>yOf(i.data)===year);
+    if(f1!=='') rows=rows.filter(i=>mOf(i.data)===+f1);
+    if(f2.startsWith('t:')) rows=rows.filter(i=>i.tipus===f2.slice(2));
+    rows=rows.filter(i=>has(`${i.concepte} ${i.tipus} ${i.notes}`)).sort((a,b)=>a.data<b.data?1:-1);
+    const t=rows.reduce((s,i)=>s+num(i.imp),0), c=calc(year);
+    $('stats').innerHTML=stat('Total',eur2(t),1)+stat('Moviments',`${rows.length}`)+stat('Sobre els ingressos',c.inc?Math.round(t/c.inc*100)+'%':'—');
+    const g=grouped(rows,i=>mOf(i.data),5,i=>`<tr data-i="${esc(i.id)}" tabindex="0"><td class="dt">${fd(i.data)}</td><td>${esc(i.concepte)}${i.notes?`<span class="sub2">${esc(i.notes)}</span>`:''}</td><td>${esc(i.tipus)}</td><td>${esc(bName(i.bid))}</td><td class="n pr"><b>${eur2(num(i.imp))}</b></td></tr>`,r=>eur(r.reduce((s,i)=>s+num(i.imp),0)));
+    $('list').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Data</th><th>Concepte</th><th>Tipus</th><th>Reserva</th><th class="n">Import</th></tr></thead><tbody>${g.html}</tbody><tfoot><tr><td>${pl(rows.length,'ingrés','ingressos')}</td><td></td><td></td><td></td><td class="n">${eur2(t)}</td></tr></tfoot></table>${moreBtn(g.more)}`
+      :`<div class="empty">${q||f1||f2?'Cap ingrés coincideix amb el filtre.':"Aquí van els ingressos que no són reserves: extres cobrats a l'hoste, fiances retingudes, indemnitzacions…"}</div>`;
+  }
+}
+function fq(){
+  const Q=Array.from({length:5},()=>({b:0,o:0,com:0,ded:0,iva:0,nd:0,tax:0,n:0}));
+  const add=(i,k,v)=>{Q[i][k]+=v;Q[4][k]+=v};
+  for(const b of S.B){ if(yOf(b.in)!==year) continue; const q=Math.floor(mOf(b.in)/3); add(q,'b',num(b.imp)); add(q,'com',num(b.com)); add(q,'tax',taxOf(b)); if(act(b)) add(q,'n',nights(b)); }
+  for(const i of S.I){ if(yOf(i.data)!==year) continue; add(Math.floor(mOf(i.data)/3),'o',num(i.imp)); }
+  for(const e of S.E){ if(yOf(e.data)!==year) continue; const q=Math.floor(mOf(e.data)/3); if(e.ded){add(q,'ded',num(e.imp));add(q,'iva',quota(e))} else add(q,'nd',num(e.imp)); }
+  return Q;
+}
+function fiscal(){
+  const Q=fq(), T=Q[4], rend=x=>x.b+x.o-x.com-x.ded;
+  $('stats').innerHTML=stat('Ingressos íntegres',eur2(T.b+T.o))+stat('Comissions i despeses deduïbles',eur2(T.ded+T.com))+stat('Rendiment net',eur2(rend(T)),1)+stat('Taxa turística a liquidar',eur2(T.tax));
+  const R=[['Ingressos per reserves','b'],['Altres ingressos','o'],['Total ingressos íntegres',x=>x.b+x.o,'tot'],['Comissions de plataformes','com'],['Despeses deduïbles','ded'],["  de les quals, IVA suportat",'iva','sep'],['Rendiment net',rend,'tot'],['Despeses no deduïbles','nd','sep'],['Taxa turística cobrada','tax','sep'],['Nits ocupades','n','sep']];
+  const v=(x,f)=>typeof f==='function'?f(x):x[f];
+  $('list').innerHTML=`<table class="ftab"><thead><tr><th>${year}</th><th class="n">1r trim.</th><th class="n">2n trim.</th><th class="n">3r trim.</th><th class="n">4t trim.</th><th class="n">Any</th></tr></thead><tbody>${R.map(([l,f,c])=>`<tr class="${c||''}" style="cursor:default"><td>${esc(l)}</td>${Q.map(x=>`<td class="n">${f==='n'?x.n:eur2(v(x,f))}</td>`).join('')}</tr>`).join('')}</tbody></table>
+  <p class="note mt">Orientatiu. Les reserves compten per data d'entrada, les cancel·lades només per l'import cobrat. Confirma el tractament fiscal amb la gestoria.</p>
+  <button class="btn ghost mt" id="fcopy">Copia per a la gestoria</button>`;
 }
 
 /* ---------- formularis ---------- */
+const F=(n,l,v,t='text',a='',c='')=>`<label class="${c}">${l}<input name="${n}" type="${t}" value="${esc(v)}" ${a}></label>`;
+const SEL=(n,l,o,v,c='')=>`<label class="${c}">${l}<select name="${n}">${o.map(x=>Array.isArray(x)?x:[x,x]).map(([k,t])=>`<option value="${esc(k)}"${String(k)===String(v)?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+const CHK=(n,l,v)=>`<label class="chk"><input type="checkbox" name="${n}"${v?' checked':''}>${l}</label>`;
+const G=t=>`<div class="grp">${t}</div>`;
+function bOpts(y,cur){ const L=S.B.filter(b=>yOf(b.in)===y||b.id===cur).sort((a,b)=>a.in<b.in?1:-1); return [['','Cap'],...L.map(b=>[b.id,`${b.hoste} · ${fd(b.in)}`])]; }
 let editing=null;
-function openDlg(kind,id){
-  editing={kind,id};
-  const o=(kind==='B'?S.B:S.E).find(x=>x.id===id);
+function openDlg(kind,id,dup){
+  const arr={B:S.B,E:S.E,I:S.I}[kind], src=arr.find(x=>x.id===id), o=src&&!dup?src:null;
+  editing={kind,id:o?o.id:null};
+  const T={B:['Nova reserva','Edita la reserva'],E:['Nova despesa','Edita la despesa'],I:['Nou ingrés','Edita l\'ingrés']}[kind];
+  $('dt').textContent=dup?'Duplica':(o?T[1]:T[0]);
+  const def=yOf(nowISO)===year?nowISO:`${year}-01-01`;
   if(kind==='B'){
-    const b=o||{hoste:'',canal:'Airbnb',in:nowISO,out:iso(D(nowISO)+2*DAY),pers:2,imp:'',com:'',notes:''};
-    $('dt').textContent=o?'Edita la reserva':'Nova reserva';
-    $('frm').innerHTML=`<label class="full">Hoste<input name="hoste" required value="${esc(b.hoste)}" placeholder="Nom o família"></label>
-      <label>Canal<select name="canal">${Object.keys(CH).map(k=>`<option${k===b.canal?' selected':''}>${k}</option>`).join('')}</select></label>
-      <label>Persones<input name="pers" type="number" min="1" value="${esc(b.pers)}"></label>
-      <label>Entrada<input name="in" type="date" required value="${esc(b.in)}"></label>
-      <label>Sortida<input name="out" type="date" required value="${esc(b.out)}"></label>
-      <label>Import total cobrat (€)<input name="imp" type="number" step="0.01" min="0" required value="${esc(b.imp)}"><span class="hint">Allotjament + neteja, sense la taxa</span></label>
-      <label>Comissió del canal (€)<input name="com" type="number" step="0.01" min="0" value="${esc(b.com)}" data-auto="${o?'0':'1'}"><span class="hint" id="comh"></span></label>
-      <label class="full">Notes<textarea name="notes">${esc(b.notes)}</textarea></label><div class="sum" id="bsum"></div>`;
+    const b=src?{...src}:{hoste:'',canal:'Airbnb',in:def,out:iso(D(def)+2*DAY),pers:2,menors:0,imp:'',neteja:'',com:'',estat:'pendent',cobrat:'',metode:METB[0],codi:'',pais:'',contacte:'',reservat:nowISO,valor:0,notes:''};
+    $('frm').innerHTML=G('Hoste')+F('hoste','Nom',b.hoste,'text','required placeholder="Nom o família"')+F('pais','País',b.pais,'text','list="paisos"')
+      +F('contacte','Telèfon o correu',b.contacte)+F('codi','Codi de la reserva',b.codi,'text','placeholder="HM…, BK…"')
+      +G('Estada')+F('in','Entrada',b.in,'date','required')+F('out','Sortida',b.out,'date','required')+F('pers','Persones',b.pers,'number','min="1"')+F('menors','Menors de 17 anys',b.menors,'number','min="0"')
+      +G('Diners')+SEL('canal','Canal',Object.keys(CH),b.canal)+F('imp','Import total cobrat (€)',b.imp,'number','step="0.01" min="0" required')
+      +`<label>Comissió del canal (€)<input name="com" type="number" step="0.01" min="0" value="${esc(b.com)}" data-auto="${src?'0':'1'}"><span class="hint" id="comh"></span></label>`
+      +F('neteja','Neteja inclosa (€)',b.neteja,'number','step="0.01" min="0"')
+      +SEL('estat','Estat',Object.entries(EST).map(([k,v])=>[k,v[0]]),b.estat)+F('cobrat','Data de cobrament',b.cobrat,'date')+SEL('metode','Com es cobra',METB,b.metode,'full')
+      +G('Altres')+F('reservat','Data en què es va reservar',b.reservat,'date')+SEL('valor','Valoració de l\'hoste',[[0,'Sense valoració'],[5,'★★★★★'],[4,'★★★★'],[3,'★★★'],[2,'★★'],[1,'★']],b.valor)
+      +`<label class="full">Notes<textarea name="notes">${esc(b.notes)}</textarea></label><div class="sum" id="bsum"></div>`
+      +`<datalist id="paisos">${['Espanya','França','Alemanya','Regne Unit','Itàlia','Països Baixos','Bèlgica','Portugal','Suïssa','Estats Units','Irlanda','Suècia','Noruega'].map(p=>`<option value="${p}">`).join('')}</datalist>`;
+  }else if(kind==='E'){
+    const e=src?{...src}:{data:def,concepte:'',cat:CATS[0],imp:'',prov:'',iva:21,ded:true,metode:METE[0],pagada:true,rec:'',bid:'',notes:''};
+    if(dup){e.data=def;e.pagada=false}
+    $('frm').innerHTML=F('concepte','Concepte',e.concepte,'text','required placeholder="Ex. Factura de la llum" class="full"','full')+F('data','Data',e.data,'date','required')+F('prov','Proveïdor',e.prov,'text','list="provs"')
+      +SEL('cat','Categoria',CATS,e.cat)+F('imp','Import total, IVA inclòs (€)',e.imp,'number','step="0.01" min="0" required')
+      +SEL('iva','IVA',[[0,'Sense IVA (0%)'],[4,'Superreduït (4%)'],[10,'Reduït (10%)'],[21,'General (21%)']],e.iva)+SEL('metode','Forma de pagament',METE,e.metode)
+      +SEL('rec','Es repeteix',Object.entries(REC),e.rec)+SEL('bid','Vinculada a una reserva',bOpts(yOf(e.data)||year,e.bid),e.bid)
+      +CHK('pagada','Ja està pagada',e.pagada)+CHK('ded','És deduïble',e.ded)
+      +`<label class="full">Notes<textarea name="notes" placeholder="Núm. de factura, detalls…">${esc(e.notes)}</textarea></label><div class="sum" id="esum"></div>`
+      +`<datalist id="provs">${[...new Set(S.E.map(x=>x.prov).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join('')}</datalist>`;
   }else{
-    const e=o||{data:nowISO,concepte:'',cat:CATS[0],imp:'',notes:''};
-    $('dt').textContent=o?'Edita la despesa':'Nova despesa';
-    $('frm').innerHTML=`<label class="full">Concepte<input name="concepte" required value="${esc(e.concepte)}" placeholder="Ex. Factura de la llum"></label>
-      <label>Data<input name="data" type="date" required value="${esc(e.data)}"></label>
-      <label>Import (€)<input name="imp" type="number" step="0.01" min="0" required value="${esc(e.imp)}"></label>
-      <label class="full">Categoria<select name="cat">${CATS.map(k=>`<option${k===e.cat?' selected':''}>${k}</option>`).join('')}</select></label>
-      <label class="full">Notes<textarea name="notes" placeholder="Proveïdor, núm. de factura…">${esc(e.notes)}</textarea></label>`;
+    const i=src?{...src}:{data:def,concepte:'',tipus:ITIPUS[0],imp:'',bid:'',notes:''};
+    $('frm').innerHTML=F('concepte','Concepte',i.concepte,'text','required placeholder="Ex. Late check-out"','full')+F('data','Data',i.data,'date','required')+F('imp','Import (€)',i.imp,'number','step="0.01" min="0" required')
+      +SEL('tipus','Tipus',ITIPUS,i.tipus)+SEL('bid','Vinculat a una reserva',bOpts(yOf(i.data)||year,i.bid),i.bid)+`<label class="full">Notes<textarea name="notes">${esc(i.notes)}</textarea></label>`;
   }
-  $('dacts').innerHTML=`${o?'<button class="btn ghost del" id="dDel">Esborra</button>':''}<button class="btn ghost" id="dCan">Cancel·la</button><button class="btn solid" id="dOk">Desa</button>`;
-  $('ov').classList.add('on'); bsum(); setTimeout(()=>$('frm').querySelector('input')?.focus(),30);
+  $('dacts').innerHTML=`${o?'<button class="btn ghost del" id="dDel">Esborra</button><button class="btn ghost" id="dDup">Duplica</button>':''}<button class="btn ghost" id="dCan">Cancel·la</button><button class="btn solid" id="dOk">Desa</button>`;
+  $('ov').classList.add('on'); sums(); setTimeout(()=>$('frm').querySelector('input')?.focus(),30);
 }
 function closeDlg(){ $('ov').classList.remove('on'); editing=null; }
-function bsum(){
-  if(editing?.kind!=='B') return; const F=$('frm').elements;
-  const pct={Airbnb:+S.settings.cA||0,Booking:+S.settings.cB||0}[F.canal.value]||0;
-  if(F.com.dataset.auto==='1'&&F.imp.value) F.com.value=(Math.round(+F.imp.value*pct)/100).toFixed(2);
-  $('comh').textContent=pct?`Suggerit: ${pct}% de l'import`:'';
-  const b={in:F.in.value,out:F.out.value,pers:F.pers.value,imp:F.imp.value,com:F.com.value}, n=F.in.value&&F.out.value?nights(b):0;
-  const clash=n&&S.B.find(x=>x.id!==editing.id&&x.in<b.out&&b.in<x.out);
-  $('bsum').innerHTML=n?`<span><b>${n}</b> nits</span><span>Net <b>${eur(net(b),2)}</b></span><span>Per nit <b>${eur(net(b)/n,2)}</b></span><span>Taxa <b>${eur(taxOf(b),2)}</b></span>${clash?`<span class="warn">Se solapa amb ${esc(clash.hoste)}</span>`:''}`
-    :`<span class="warn">La sortida ha de ser posterior a l'entrada</span>`;
+function sums(){
+  const E=$('frm').elements;
+  if(editing?.kind==='B'){
+    const pct={Airbnb:num(S.settings.cA),Booking:num(S.settings.cB)}[E.canal.value]||0;
+    if(E.com.dataset.auto==='1'&&E.imp.value) E.com.value=(Math.round(num(E.imp.value)*pct)/100).toFixed(2);
+    $('comh').textContent=pct?`Suggerit: ${pct}% de l'import`:'';
+    const b={id:editing.id,in:E.in.value,out:E.out.value,pers:E.pers.value,menors:E.menors.value,imp:E.imp.value,com:E.com.value,estat:E.estat.value}, n=b.in&&b.out?nights(b):0;
+    const clash=n&&act(b)&&S.B.find(x=>x.id!==editing.id&&act(x)&&x.in<b.out&&b.in<x.out);
+    const le=editing.id?linkedE(editing.id):0, li=editing.id?linkedI(editing.id):0, ant=E.reservat.value&&b.in?Math.round((D(b.in)-D(E.reservat.value))/DAY):null;
+    $('bsum').innerHTML=n?`<span><b>${n}</b> nits</span><span>Net <b>${eur2(net(b))}</b></span><span>Per nit <b>${eur2(net(b)/n)}</b></span><span>Taxa <b>${eur2(taxOf(b))}</b></span>${li?`<span>Extres <b>${eur2(li)}</b></span>`:''}${le?`<span>Despeses vinculades <b>${eur2(le)}</b></span>`:''}${li||le?`<span>Resultat de l'estada <b>${eur2(net(b)+li-le)}</b></span>`:''}${ant!==null&&ant>=0?`<span>Reservada amb <b>${ant}</b> dies d'antelació</span>`:''}${clash?`<span class="warn">Se solapa amb ${esc(clash.hoste)}</span>`:''}`
+      :`<span class="warn">La sortida ha de ser posterior a l'entrada</span>`;
+  }else if(editing?.kind==='E'){
+    const e={imp:E.imp.value,iva:E.iva.value};
+    $('esum').innerHTML=`<span>Base <b>${eur2(base(e))}</b></span><span>IVA <b>${eur2(quota(e))}</b></span><span>Total <b>${eur2(num(e.imp))}</b></span>`;
+  }
 }
 function submit(){
-  const F=$('frm'); if(!F.reportValidity()) return; const v=Object.fromEntries(new FormData(F));
-  if(editing.kind==='B'){ if(nights(v)<1){bsum();return} v.imp=+v.imp; v.com=+v.com||0; v.pers=+v.pers||1; }
-  else v.imp=+v.imp;
-  const arr=editing.kind==='B'?S.B:S.E, i=arr.findIndex(x=>x.id===editing.id);
+  const f=$('frm'); if(!f.reportValidity()) return; const v=Object.fromEntries(new FormData(f)), k=editing.kind;
+  if(k==='B'){ if(nights(v)<1&&v.estat!=='cancel'){sums();return} ['imp','com','neteja'].forEach(x=>v[x]=num(v[x])); v.pers=num(v.pers)||1; v.menors=Math.min(num(v.menors),v.pers); v.valor=num(v.valor); if(v.estat==='cobrada'&&!v.cobrat) v.cobrat=nowISO; }
+  if(k==='E'){ v.imp=num(v.imp); v.iva=num(v.iva); v.ded=f.elements.ded.checked; v.pagada=f.elements.pagada.checked; }
+  if(k==='I'){ v.imp=num(v.imp); }
+  const arr={B:S.B,E:S.E,I:S.I}[k], i=arr.findIndex(x=>x.id===editing.id);
   if(i>=0) arr[i]={...arr[i],...v}; else arr.push({id:uid(),...v});
-  const y=+(v.in||v.data).slice(0,4); if(y) year=y;
-  tab=editing.kind; closeDlg(); commit();
+  const y=yOf(v.in||v.data); if(y) year=y;
+  tab=k; closeDlg(); commit();
 }
 function del(){
-  const arr=editing.kind==='B'?S.B:S.E, i=arr.findIndex(x=>x.id===editing.id); if(i<0) return;
-  const [it]=arr.splice(i,1), k=editing.kind; undo=()=>{arr.splice(i,0,it);commit()};
-  closeDlg(); commit(); toast(k==='B'?`Reserva de ${it.hoste} esborrada`:`Despesa «${it.concepte}» esborrada`);
+  const k=editing.kind, arr={B:S.B,E:S.E,I:S.I}[k], i=arr.findIndex(x=>x.id===editing.id); if(i<0) return;
+  const [it]=arr.splice(i,1); undo=()=>{arr.splice(i,0,it);commit()};
+  closeDlg(); commit(); toast(k==='B'?`Reserva de ${it.hoste} esborrada`:`«${it.concepte}» esborrat`);
+}
+function addRecurring(){
+  const fm=$('f1').value, mo=fm===''?new Date().getMonth():+fm, tgt=`${year}-${String(mo+1).padStart(2,'0')}`;
+  const last={}; for(const e of S.E){ if(!e.rec||e.data.slice(0,7)>=tgt) continue; const k=e.concepte.trim().toLowerCase(); if(!last[k]||last[k].data<e.data) last[k]=e; }
+  const added=[];
+  for(const e of Object.values(last)){
+    const diff=(year-yOf(e.data))*12+(mo-mOf(e.data)); const due=e.rec==='mensual'||(e.rec==='trimestral'&&diff%3===0)||(e.rec==='anual'&&diff%12===0);
+    if(!due||S.E.some(x=>x.data.startsWith(tgt)&&x.concepte.trim().toLowerCase()===e.concepte.trim().toLowerCase())) continue;
+    const dm=new Date(Date.UTC(year,mo+1,0)).getUTCDate(), d=Math.min(+e.data.slice(8,10),dm);
+    const n={...e,id:uid(),data:`${tgt}-${String(d).padStart(2,'0')}`,pagada:false,bid:''}; S.E.push(n); added.push(n);
+  }
+  if(!added.length){toast(`No hi ha cap despesa fixa pendent d'afegir a ${MESL[mo]}`,false);return}
+  undo=()=>{S.E=S.E.filter(x=>!added.includes(x));commit()}; commit(); toast(`${pl(added.length,'despesa fixa afegida','despeses fixes afegides')} a ${MESL[mo]} (revisa'n els imports)`);
 }
 let tT; function toast(m,canUndo=true){ $('tmsg').textContent=m; $('tund').style.display=canUndo?'':'none'; $('toast').classList.add('on'); clearTimeout(tT); tT=setTimeout(()=>{$('toast').classList.remove('on');undo=null},5000); }
 
 /* ---------- exportació ---------- */
 function download(name,data,type){try{const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}catch(e){return false}}
-function backup(){const d=new Date().toISOString().slice(0,10);download(`la-caseta-copia-${d}.json`,JSON.stringify(S,null,1),'application/json');$('exph').textContent='Còpia de seguretat descarregada. Guarda-la al Drive o envia-te-la per correu.';}
-function restore(f){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!Array.isArray(d.B)||!Array.isArray(d.E)||!d.settings)throw 0;const old=S;S=d;undo=()=>{S=old;applyPal();commit()};applyPal();commit();toast(`Còpia restaurada: ${d.B.length} reserves, ${d.E.length} despeses`)}catch(e){toast('Aquest fitxer no és una còpia vàlida',false)}};r.readAsText(f)}
 const csv=rows=>rows.map(r=>r.map(x=>{x=String(x??'');return /[";\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(';')).join('\n');
+const dec=n=>num(n).toFixed(2).replace('.',',');
 async function exp(kind){
-  const data=kind==='B'?csv([['Hoste','Canal','Entrada','Sortida','Nits','Persones','Import','Comissió','Net','Taxa turística','Notes'],...S.B.filter(b=>b.in.startsWith(year)).map(b=>[b.hoste,b.canal,b.in,b.out,nights(b),b.pers,(+b.imp).toFixed(2).replace('.',','),(+b.com).toFixed(2).replace('.',','),net(b).toFixed(2).replace('.',','),taxOf(b).toFixed(2).replace('.',','),b.notes])])
-    :csv([['Data','Concepte','Categoria','Import','Notes'],...S.E.filter(e=>e.data.startsWith(year)).map(e=>[e.data,e.concepte,e.cat,(+e.imp).toFixed(2).replace('.',','),e.notes])]);
-  const name=`${kind==='B'?'reserves':'despeses'}-${year}.csv`;
-  if(download(name,'\ufeff'+data,'text/csv;charset=utf-8')){$('exph').textContent=`${name} descarregat.`;return}
-  try{await navigator.clipboard.writeText(data);$('exph').textContent='No s\'ha pogut descarregar: les dades s\'han copiat al porta-retalls (enganxa-les en un full de càlcul).'}catch(e){$('exph').textContent='No s\'ha pogut exportar des d\'aquesta vista.'}
+  let rows,name;
+  if(kind==='B'){name='reserves';rows=[['Hoste','País','Codi','Canal','Estat','Entrada','Sortida','Nits','Persones','Menors','Import','Neteja','Comissió','Net','Taxa turística','Data cobrament','Forma de cobrament','Data reserva','Valoració','Notes'],...S.B.filter(b=>yOf(b.in)===year).map(b=>[b.hoste,b.pais,b.codi,b.canal,EST[b.estat][0],b.in,b.out,act(b)?nights(b):0,b.pers,b.menors,dec(b.imp),dec(b.neteja),dec(b.com),dec(net(b)),dec(taxOf(b)),b.cobrat,b.metode,b.reservat,b.valor||'',b.notes])];}
+  else if(kind==='E'){name='despeses';rows=[['Data','Concepte','Proveïdor','Categoria','Import','Base','IVA %','Quota IVA','Deduïble','Pagada','Forma de pagament','Es repeteix','Reserva','Notes'],...S.E.filter(e=>yOf(e.data)===year).map(e=>[e.data,e.concepte,e.prov,e.cat,dec(e.imp),dec(base(e)),e.iva,dec(quota(e)),e.ded?'Sí':'No',e.pagada?'Sí':'No',e.metode,REC[e.rec]||'',bName(e.bid),e.notes])];}
+  else{name='altres-ingressos';rows=[['Data','Concepte','Tipus','Import','Reserva','Notes'],...S.I.filter(i=>yOf(i.data)===year).map(i=>[i.data,i.concepte,i.tipus,dec(i.imp),bName(i.bid),i.notes])];}
+  const data=csv(rows); name=`${name}-${year}.csv`;
+  if(download(name,'﻿'+data,'text/csv;charset=utf-8')){$('exph').textContent=`${name} descarregat.`;return}
+  try{await navigator.clipboard.writeText(data);$('exph').textContent="No s'ha pogut descarregar: les dades s'han copiat al porta-retalls."}catch(e){$('exph').textContent="No s'ha pogut exportar."}
 }
-async function copySum(){
-  const c=calc(year), t=`${S.settings.name} · ${year}\nIngressos nets: ${eur(c.inc,2)}\nDespeses: ${eur(c.exp,2)}\nBenefici: ${eur(c.profit,2)}\nNits ocupades: ${c.n} (${Math.round(c.n/c.days*100)}%)\nTaxa turística cobrada: ${eur(c.tax,2)}\n\nDespeses per categoria:\n`+Object.entries(c.cat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`- ${k}: ${eur(v,2)}`).join('\n');
-  try{await navigator.clipboard.writeText(t);toast('Resum copiat',false)}catch(e){toast('No s\'ha pogut copiar',false)}
+function backup(){const d=new Date().toISOString().slice(0,10);download(`la-caseta-copia-${d}.json`,JSON.stringify(S,null,1),'application/json');$('exph').textContent='Còpia de seguretat descarregada. Guarda-la al Drive o envia-te-la per correu.';}
+function restore(f){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!Array.isArray(d.B)||!Array.isArray(d.E)||!d.settings)throw 0;const old=S;S=migrate(d);undo=()=>{S=old;applyPal();commit()};applyPal();commit();toast(`Còpia restaurada: ${d.B.length} reserves, ${d.E.length} despeses`)}catch(e){toast('Aquest fitxer no és una còpia vàlida',false)}};r.readAsText(f)}
+async function copyTxt(t,ok){try{await navigator.clipboard.writeText(t);toast(ok,false)}catch(e){toast("No s'ha pogut copiar",false)}}
+function copySum(){
+  const c=calc(year), t=`${S.settings.name} · ${year}\nIngressos nets: ${eur2(c.inc)}\nDespeses: ${eur2(c.exp)}\nBenefici: ${eur2(c.profit)}\nNits ocupades: ${c.n} (${Math.round(c.n/c.days*100)}%)\nTaxa turística cobrada: ${eur2(c.tax)}\n\nDespeses per categoria:\n`+Object.entries(c.cat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`- ${k}: ${eur2(v)}`).join('\n');
+  copyTxt(t,'Resum copiat');
 }
+function copyFiscal(){
+  const Q=fq(), L=['1r trimestre','2n trimestre','3r trimestre','4t trimestre',`Total ${year}`];
+  const t=`${S.settings.name}${S.settings.reg?' ('+S.settings.reg+')':''} · Resum ${year}\n\n`+Q.map((x,i)=>`${L[i]}\n  Ingressos per reserves: ${eur2(x.b)}\n  Altres ingressos: ${eur2(x.o)}\n  Comissions de plataformes: ${eur2(x.com)}\n  Despeses deduïbles: ${eur2(x.ded)} (IVA suportat ${eur2(x.iva)})\n  Rendiment net: ${eur2(x.b+x.o-x.com-x.ded)}\n  Taxa turística cobrada: ${eur2(x.tax)}`).join('\n\n');
+  copyTxt(t,'Resum fiscal copiat');
+}
+
+/* ---------- colors ---------- */
+const PALS=[['vi','Rosat','#f9dfe6','#e79bb0'],['oliva','Sàlvia','#e1ebd5','#a3c08a'],['mar','Cel','#d6eaf3','#8cc4d8'],['terra','Préssec','#fbe4d3','#eba985'],['lavanda','Lavanda','#e6e0f6','#b3a6e3'],['pissarra','Boira','#e2e7ee','#a3b2c6']];
+function applyPal(){const k=S.settings.pal||'vi';document.documentElement.dataset.pal=k;{const m=document.querySelector('meta[name=theme-color]'),pp=PALS.find(x=>x[0]===k);if(m&&pp&&!matchMedia('(prefers-color-scheme: dark)').matches)m.content=pp[2]}
+  $('pals').innerHTML=PALS.map(([id,n,a,b])=>`<button class="pal" data-p="${id}" aria-pressed="${id===k}" style="--a:${a};--b:${b}"><i></i>${n}</button>`).join('');}
 
 /* ---------- esdeveniments ---------- */
 $('yprev').onclick=()=>{year--;render()}; $('ynext').onclick=()=>{year++;render()};
-$('addB').onclick=()=>openDlg('B'); $('addE').onclick=()=>openDlg('E');
-$('tB').onclick=()=>{tab='B';lim=12;history.replaceState(null,'','#reserves');list()}; $('tE').onclick=()=>{tab='E';lim=12;history.replaceState(null,'','#despeses');list()};
-$('q').oninput=list;
+$('addB').onclick=()=>openDlg('B'); $('addE').onclick=()=>openDlg('E'); $('addX').onclick=()=>openDlg(tab);
+document.querySelector('.tabs').onclick=e=>{const t=e.target.closest('[data-t]');if(!t)return;tab=t.dataset.t;showAll=false;$('f2').value='';history.replaceState(null,'',{B:'#reserves',E:'#despeses',I:'#ingressos',F:'#fiscal'}[tab]);tools();list()};
+$('q').oninput=()=>{showAll=false;list()}; $('f1').onchange=()=>{showAll=false;tools();list()}; $('f2').onchange=()=>{showAll=false;list()};
+$('recB').onclick=addRecurring;
+$('mtB').onclick=()=>{const h=$('mtab').hidden=!$('mtab').hidden;$('mtB').setAttribute('aria-expanded',!h);$('mtB').textContent=h?'Mostra la taula per mesos':'Amaga la taula'};
 $('grid').onclick=e=>{const b=e.target.closest('[data-b]');if(b)openDlg('B',b.dataset.b)};
-const rowOpen=e=>{if(e.type==='click'&&e.target.id==='more'){lim=1e9;list();return}const r=e.target.closest('tr[data-b],tr[data-e]');if(!r)return;if(e.type==='keydown'&&e.key!=='Enter')return;r.dataset.b?openDlg('B',r.dataset.b):openDlg('E',r.dataset.e)};
+const rowOpen=e=>{
+  if(e.type==='click'&&e.target.id==='more'){showAll=true;list();return}
+  if(e.type==='click'&&e.target.id==='fcopy'){copyFiscal();return}
+  const r=e.target.closest('tr[data-b],tr[data-e],tr[data-i]');if(!r)return;if(e.type==='keydown'&&e.key!=='Enter')return;
+  r.dataset.b?openDlg('B',r.dataset.b):r.dataset.e?openDlg('E',r.dataset.e):openDlg('I',r.dataset.i)};
 $('list').onclick=rowOpen; $('list').onkeydown=rowOpen;
-$('frm').oninput=e=>{if(e.target.name==='com')e.target.dataset.auto='0';bsum()};
+$('frm').oninput=e=>{if(e.target.name==='com')e.target.dataset.auto='0';sums()};
+$('frm').onchange=e=>{if(e.target.name==='estat'&&e.target.value==='cobrada'&&!$('frm').elements.cobrat.value)$('frm').elements.cobrat.value=nowISO;sums()};
 $('frm').onsubmit=e=>{e.preventDefault();submit()};
-$('dacts').onclick=e=>{if(e.target.id==='dOk')submit();else if(e.target.id==='dCan')closeDlg();else if(e.target.id==='dDel')del()};
+$('dacts').onclick=e=>{const id=e.target.id;if(id==='dOk')submit();else if(id==='dCan')closeDlg();else if(id==='dDel')del();else if(id==='dDup'){const{kind,id:x}=editing;openDlg(kind,x,true)}};
 $('ov').onclick=e=>{if(e.target===$('ov'))closeDlg()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&editing)closeDlg()});
 $('tund').onclick=()=>{if(undo){undo();undo=null}$('toast').classList.remove('on')};
-$('sampleBox').onclick=e=>{if(e.target.id!=='clr')return;const old=S;S={v:1,sample:false,settings:{...old.settings},B:[],E:[]};undo=()=>{S=old;commit()};year=new Date().getFullYear();commit();toast('Exemple esborrat')};
+$('sampleBox').onclick=e=>{if(e.target.id!=='clr')return;const old=S;S={v:2,sample:false,settings:{...old.settings},B:[],E:[],I:[]};undo=()=>{S=old;commit()};year=new Date().getFullYear();commit();toast('Exemple esborrat')};
 const setMap={sName:'name',sReg:'reg',sTax:'tax',sCap:'cap',sCA:'cA',sCB:'cB'};
 Object.entries(setMap).forEach(([id,k])=>$(id).onchange=()=>{const v=$(id).value;S.settings[k]=$(id).type==='number'?+v:v;commit()});
-$('csvB').onclick=()=>exp('B'); $('csvE').onclick=()=>exp('E'); $('copy').onclick=copySum; $('bkB').onclick=backup; $('bkR').onchange=e=>{const f=e.target.files[0];if(f)restore(f);e.target.value=''};
-// en afegir dades reals, l'exemple deixa de marcar-se com a tal només si l'usuari l'esborra
-const PALS=[['vi','Rosat','#f9dfe6','#e79bb0'],['oliva','Sàlvia','#e1ebd5','#a3c08a'],['mar','Cel','#d6eaf3','#8cc4d8'],['terra','Préssec','#fbe4d3','#eba985'],['lavanda','Lavanda','#e6e0f6','#b3a6e3'],['pissarra','Boira','#e2e7ee','#a3b2c6']];
-function applyPal(){const k=S.settings.pal||(()=>{try{return localStorage.getItem('hut-pal')}catch(e){}})()||'vi';document.documentElement.dataset.pal=k;{const m=document.querySelector('meta[name=theme-color]'),pp=PALS.find(x=>x[0]===k);if(m&&pp&&!matchMedia('(prefers-color-scheme: dark)').matches)m.content=pp[2]}
-  $('pals').innerHTML=PALS.map(([id,n,a,b])=>`<button class="pal" data-p="${id}" aria-pressed="${id===k}" style="--a:${a};--b:${b}"><i></i>${n}</button>`).join('');}
+$('csvB').onclick=()=>exp('B'); $('csvE').onclick=()=>exp('E'); $('csvI').onclick=()=>exp('I'); $('copy').onclick=copySum;
+$('bkB').onclick=backup; $('bkR').onchange=e=>{const f=e.target.files[0];if(f)restore(f);e.target.value=''};
 $('palB').onclick=()=>{const on=$('pals').classList.toggle('on');$('palB').setAttribute('aria-expanded',on)};
-$('pals').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;S.settings.pal=b.dataset.p;try{localStorage.setItem('hut-pal',b.dataset.p)}catch(e){}applyPal();save()};
-applyPal(); status(); render();
+$('pals').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;S.settings.pal=b.dataset.p;applyPal();save()};
+applyPal(); status(); render(); save();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
-</script></body></html>
+</script>
+</body>
+</html>

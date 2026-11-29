@@ -1,5 +1,5 @@
 // La Caseta · service worker: funciona sense connexió
-const CACHE = 'la-caseta-v4';
+const CACHE = 'la-caseta-v7';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

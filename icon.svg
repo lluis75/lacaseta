@@ -1,43 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-<defs>
- <radialGradient id="bg" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#fdeef1"/><stop offset="1" stop-color="#f5cdd8"/></radialGradient>
- <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf3"/><stop offset="1" stop-color="#f6e7d4"/></linearGradient>
- <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ef9a82"/><stop offset="1" stop-color="#d8705a"/></linearGradient>
- <linearGradient id="door" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9cc0ad"/><stop offset="1" stop-color="#7ea692"/></linearGradient>
- <pattern id="tiles" width="56" height="40" patternUnits="userSpaceOnUse"><path d="M0 40 A28 22 0 0 1 56 40" fill="none" stroke="#c45f4a" stroke-width="5" opacity=".45"/></pattern>
- <clipPath id="rc"><path d="M200 470 L512 210 L824 470Z"/></clipPath>
-</defs>
-<rect width="1024" height="1024" fill="url(#bg)"/>
-<g transform="translate(512 512) scale(1.42) translate(-512 -528)">
- <ellipse cx="512" cy="826" rx="330" ry="30" fill="#c98597" opacity=".28"/>
- <!-- xemeneia -->
- <rect x="640" y="250" width="66" height="150" rx="6" fill="#f3e2cd"/>
- <rect x="628" y="236" width="90" height="26" rx="8" fill="#d8705a"/>
- <!-- paret -->
- <rect x="262" y="430" width="500" height="390" rx="14" fill="url(#wall)"/>
- <rect x="262" y="790" width="500" height="30" rx="10" fill="#ead6bf"/>
- <g fill="#efdfcb"><rect x="292" y="740" width="58" height="26" rx="11"/><rect x="680" y="712" width="52" height="24" rx="11"/><rect x="286" y="480" width="44" height="20" rx="9"/><rect x="694" y="482" width="40" height="20" rx="9"/></g>
- <!-- teulada -->
- <path d="M200 470 L512 210 L824 470Z" fill="url(#roof)"/>
- <path d="M200 470 L512 210 L824 470Z" fill="url(#tiles)" clip-path="url(#rc)"/>
- <path d="M176 486 L512 206 L848 486" fill="none" stroke="#c45f4a" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
- <path d="M176 486 L512 206 L848 486" fill="none" stroke="#ef9a82" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -8)" opacity=".8"/>
- <!-- ull de bou -->
- <circle cx="512" cy="372" r="44" fill="#fffaf3"/><circle cx="512" cy="372" r="30" fill="#fbe2a6"/>
- <path d="M512 342 V402 M482 372 H542" stroke="#e7c98f" stroke-width="6"/>
- <!-- porta -->
- <path d="M446 820 V650 A66 66 0 0 1 578 650 V820Z" fill="url(#door)"/>
- <path d="M430 820 V650 A82 82 0 0 1 594 650 V820" fill="none" stroke="#ead6bf" stroke-width="16"/>
- <path d="M512 590 V820" stroke="#6f9682" stroke-width="5" opacity=".6"/>
- <circle cx="548" cy="728" r="9" fill="#f6c56a"/>
- <!-- finestres -->
- <g>
-  <rect x="318" y="560" width="84" height="104" rx="8" fill="#fbe2a6"/><path d="M360 560 V664 M318 610 H402" stroke="#e7c98f" stroke-width="6"/>
-  <rect x="286" y="552" width="32" height="120" rx="6" fill="#9cc0ad"/><rect x="402" y="552" width="32" height="120" rx="6" fill="#9cc0ad"/>
-  <rect x="622" y="560" width="84" height="104" rx="8" fill="#fbe2a6"/><path d="M664 560 V664 M622 610 H706" stroke="#e7c98f" stroke-width="6"/>
-  <rect x="590" y="552" width="32" height="120" rx="6" fill="#9cc0ad"/><rect x="706" y="552" width="32" height="120" rx="6" fill="#9cc0ad"/>
-  <rect x="306" y="664" width="108" height="16" rx="7" fill="#ead6bf"/><rect x="610" y="664" width="108" height="16" rx="7" fill="#ead6bf"/>
-  <g fill="#ec8fab"><circle cx="330" cy="660" r="14"/><circle cx="360" cy="652" r="16"/><circle cx="390" cy="660" r="14"/><circle cx="634" cy="660" r="14"/><circle cx="664" cy="652" r="16"/><circle cx="694" cy="660" r="14"/></g>
-  <g fill="#8fb37e"><circle cx="314" cy="666" r="8"/><circle cx="406" cy="666" r="8"/><circle cx="618" cy="666" r="8"/><circle cx="710" cy="666" r="8"/></g>
- </g>
+<rect width="1024" height="1024" fill="#f9dfe6"/>
+<g transform="translate(512 512) scale(1.06) translate(-512 -540)">
+ <rect x="660" y="230" width="84" height="190" rx="14" fill="#4a1d2b"/>
+ <path d="M512 196 L842 470 Q862 487 862 512 V826 Q862 866 822 866 H202 Q162 866 162 826 V512 Q162 487 182 470 Z" fill="#4a1d2b" stroke="#4a1d2b" stroke-width="40" stroke-linejoin="round"/>
 </g></svg>
