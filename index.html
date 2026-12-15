@@ -177,6 +177,16 @@ tr.can td{color:var(--mut)}
 .dlg{width:min(680px,100%)}
 .mt{margin-top:10px}
 .linkbtn{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-weight:600;min-height:44px}
+
+.tcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.tcard{border:1.5px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:12px;background:var(--card)}
+.tcard h3{font-size:22px}
+.tcard .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tbig{font-size:15px;color:var(--mut)}
+.tbig b{color:var(--ink);font-size:17px}
+.chip.late{--c:var(--neg)}
+.remind{background:color-mix(in srgb,var(--sun) 22%,var(--bg));border:1.5px solid var(--sun);border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+@media(max-width:600px){.tcards{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){
 #list .stack tbody tr:not(.mrow){display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--line)}
 #list .stack tbody tr:not(.mrow) td{display:block;padding:0;border:0;text-align:start}
@@ -219,6 +229,7 @@ tr.can td{color:var(--mut)}
 <main>
   <section class="band"><div class="wrap sec">
     <div id="sampleBox"></div>
+    <div id="taxBox"></div>
     <div style="display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap">
       <h2 id="mtitle">Mes a mes</h2>
       <div class="mleg"><span style="--c:var(--w2)">Ingressos nets</span><span style="--c:var(--stone)">Despeses</span><span class="ln" style="--c:var(--sun)">Benefici acumulat</span></div>
@@ -238,6 +249,7 @@ tr.can td{color:var(--mut)}
       <button class="tab" role="tab" data-t="B">Reserves</button>
       <button class="tab" role="tab" data-t="E">Despeses</button>
       <button class="tab" role="tab" data-t="I">Altres ingressos</button>
+      <button class="tab" role="tab" data-t="T">Taxa turística</button>
       <button class="tab" role="tab" data-t="F">Resum fiscal</button>
     </div>
     <div class="toolbar" id="tools">
@@ -261,6 +273,7 @@ tr.can td{color:var(--mut)}
         <label>Comissió Booking (%)<input id="sCB" type="number" step="0.1" min="0"></label>
       </div>
       <div class="acts" style="margin-top:16px">
+        <button class="btn solid" id="xlsB">Excel per al gestor</button>
         <button class="btn ghost" id="csvB">Exporta reserves (CSV)</button>
         <button class="btn ghost" id="csvE">Exporta despeses (CSV)</button>
         <button class="btn ghost" id="csvI">Exporta altres ingressos (CSV)</button>
@@ -304,7 +317,7 @@ const fd = s => s ? `${+s.slice(8,10)} ${MES[mOf(s)]}` : '';
 
 /* ---------- dades ---------- */
 function migrate(s){
-  s.v=2; s.I=s.I||[]; s.B=s.B||[]; s.E=s.E||[]; s.settings=s.settings||{};
+  s.v=3; s.I=s.I||[]; s.tax=s.tax||{}; s.B=s.B||[]; s.E=s.E||[]; s.settings=s.settings||{};
   s.B.forEach(b=>{ if(!b.estat) b.estat=b.out<=nowISO?'cobrada':'pendent'; if(b.taxa===undefined) b.taxa=b.estat==='cancel'?0:Math.round(Math.max(0,num(b.pers)-num(b.menors))*Math.max(0,Math.round((D(b.out)-D(b.in))/DAY))*num(s.settings.tax??1)*100)/100;
     ['cobrat','metode','pais'].forEach(k=>b[k]=b[k]||''); });
   s.E.forEach(e=>{ if(e.iva===undefined) e.iva=0; if(e.ded===undefined) e.ded=true; if(e.pagada===undefined) e.pagada=true;
@@ -336,7 +349,7 @@ function sample(){
 let S=null; try{const l=localStorage.getItem('hut-comptes');if(l)S=JSON.parse(l)}catch(e){}
 S=migrate(S||sample());
 let year=(()=>{try{return +localStorage.getItem('hut-year')||0}catch(e){return 0}})()||new Date().getFullYear();
-let tab=({'#despeses':'E','#ingressos':'I','#fiscal':'F'})[location.hash]||'B', undo=null, M=[], showAll=false;
+let tab=({'#despeses':'E','#ingressos':'I','#fiscal':'F','#taxa':'T'})[location.hash]||'B', undo=null, M=[], showAll=false;
 
 function status(t){ $('status').textContent = t || 'Les dades es guarden en aquest dispositiu'; }
 function save(){ try{localStorage.setItem('hut-comptes',JSON.stringify(S));status()}catch(e){status("No s'ha pogut desar: el navegador no deixa guardar dades")} }
@@ -346,7 +359,13 @@ function commit(){render();save()}
 const nights=b=>Math.max(0,Math.round((D(b.out)-D(b.in))/DAY));
 const net=b=>num(b.imp)-num(b.com);
 const act=b=>b.estat!=='cancel';
-const taxOf=b=>act(b)?num(b.taxa):0;
+const nightsBetween=(a,z)=>{let n=0;for(const b of S.B){if(!act(b))continue;const s=Math.max(D(b.in),D(a)),e=Math.min(D(b.out),D(z));if(e>s)n+=Math.round((e-s)/DAY)}return n};
+const TPER=[{m:'04',nom:'Abril',from:y=>`${y-1}-10-01`,to:y=>`${y}-04-01`,txt:y=>`estades d'octubre ${y-1} a març ${y}`},{m:'10',nom:'Octubre',from:y=>`${y}-04-01`,to:y=>`${y}-10-01`,txt:y=>`estades d'abril a setembre ${y}`}];
+function tState(y,p){const k=`${y}-${p.m}`,r=S.tax[k]||{},s=`${y}-${p.m}-01`,e=`${y}-${p.m}-20`;
+  if(num(r.imp)>0||r.data) return {k,r,st:'ok',lbl:r.data?`Liquidada el ${fd(r.data)}`:'Liquidada'};
+  if(nowISO<s) return {k,r,st:'can',lbl:'Encara no toca'};
+  if(nowISO<=e) return {k,r,st:'pend',lbl:`Toca liquidar-la ara (fins al 20)`};
+  return {k,r,st:'late',lbl:'Termini acabat, sense anotar'};}
 const bName=id=>{const b=S.B.find(x=>x.id===id);return b?`${b.hoste} (${fd(b.in)})`:''};
 const linkedE=id=>S.E.filter(e=>e.bid===id).reduce((s,e)=>s+num(e.imp),0);
 const linkedI=id=>S.I.filter(i=>i.bid===id).reduce((s,i)=>s+num(i.imp),0);
@@ -354,7 +373,7 @@ const base=e=>num(e.imp)/(1+num(e.iva)/100), quota=e=>num(e.imp)-base(e);
 function calc(y){
   const days=(Date.UTC(y+1,0,1)-Date.UTC(y,0,1))/DAY;
   const m=Array.from({length:12},()=>({inc:0,exp:0,n:0}));
-  const map={}; let inc=0,gross=0,n=0,fut=0,tax=0,stays=0,com=0,oth=0,can=0; const ch={};
+  const map={}; let inc=0,gross=0,n=0,fut=0,stays=0,com=0,oth=0,can=0; const ch={};
   for(const b of S.B){
     if(!act(b)){ if(yOf(b.in)===y){const v=net(b);inc+=v;m[mOf(b.in)].inc+=v;com+=num(b.com);can++} continue; }
     const k=nights(b); if(!k) continue; let inY=0;
@@ -364,12 +383,13 @@ function calc(y){
       if(iso(t)>=nowISO) fut++;
     }
     if(!inY) continue; const f=inY/k;
-    inc+=net(b)*f; gross+=num(b.imp)*f; com+=num(b.com)*f; n+=inY; tax+=taxOf(b)*f; stays+=f;
+    inc+=net(b)*f; gross+=num(b.imp)*f; com+=num(b.com)*f; n+=inY; stays+=f;
     const c=ch[b.canal]||(ch[b.canal]={n:0,inc:0,com:0,cnt:0}); c.n+=inY;c.inc+=num(b.imp)*f;c.com+=num(b.com)*f;c.cnt+=f;
   }
   for(const i of S.I){ if(yOf(i.data)!==y) continue; const v=num(i.imp); inc+=v; oth+=v; m[mOf(i.data)].inc+=v; }
   let exp=0,iva=0; const cat={};
   for(const e of S.E){ if(yOf(e.data)!==y) continue; const v=num(e.imp); exp+=v; iva+=quota(e); m[mOf(e.data)].exp+=v; cat[e.cat]=(cat[e.cat]||0)+v; }
+  const tax=TPER.reduce((s,p)=>s+num((S.tax[`${y}-${p.m}`]||{}).imp),0);
   return {days,m,map,inc,gross,n,fut,tax,stays,ch,exp,cat,com,oth,can,iva,profit:inc-exp,any:inc||exp};
 }
 
@@ -386,7 +406,7 @@ function render(){
   const K=[['Ingressos nets',eur(c.inc),c.oth?`${eur(c.oth)} d'extres`:'després de comissions',hp&&delta(c.inc,p.inc)],
     ['Despeses',eur(c.exp),c.inc?Math.round(c.exp/c.inc*100)+'% dels ingressos':'',hp&&delta(c.exp,p.exp,true)],
     ['Ocupació',Math.round(occ)+'%',`${c.n} de ${c.days} nits`,hp&&delta(occ,pocc)],['Preu mitjà per nit',eur(adr),'brut',hp&&delta(adr,padr)],
-    ['Marge',Math.round(margin)+'%',`${Math.round(c.stays)} estades${c.can?` · ${c.can} cancel·l.`:''}`,''],['Taxa turística',eur2(c.tax),'cobrada, a liquidar','']];
+    ['Marge',Math.round(margin)+'%',`${Math.round(c.stays)} estades${c.can?` · ${c.can} cancel·l.`:''}`,''],['Taxa turística',eur2(c.tax),'liquidada aquest any','']];
   $('kpis').innerHTML=K.map(k=>`<div class="kpi"><small>${k[0]}</small><b>${esc(k[1])}</b>${k[3]||''}<i>${esc(k[2])}</i></div>`).join('');
   $('occl').textContent=c.fut?`${c.fut} nits reservades a partir d'avui`:`${Math.round(occ)}% d'ocupació`;
   $('days').innerHTML='<span></span>'+Array.from({length:31},(_,i)=>`<span>${(i+1)%5===0||i===0?i+1:''}</span>`).join('');
@@ -411,6 +431,12 @@ function render(){
   $('chsub').textContent=c.gross?`Comissions pagades: ${eur(tcom)} (${Math.round(tcom/c.gross*100)}% del brut)`:'';
   $('chans').innerHTML=chs.length?chs.map(([k,v])=>`<div class="bar"><span>${esc(k)} <span class="mut small">${Math.round(v.cnt)}</span></span><span class="track"><i style="width:${v.inc/hmax*100}%;--c:var(${CH[k]||'--alt'})"></i></span><b>${eur(v.inc)}</b></div>`).join(''):'<p class="mut">Encara no hi ha reserves aquest any.</p>';
   $('sampleBox').innerHTML=S.sample?`<div class="sample"><span>Ara veus <b>dades d'exemple</b> d'un any inventat. Esborra-les quan vulguis començar amb les teves.</span><button class="btn ghost" id="clr">Esborra l'exemple</button></div>`:'';
+  { const y=yOf(nowISO); let msg='';
+    for(const yy of [y,y+1]) for(const p of TPER){ const s=`${yy}-${p.m}-01`, e=`${yy}-${p.m}-20`, t=tState(yy,p);
+      if(t.st==='ok'||msg) continue;
+      if(nowISO<=e&&(D(s)-D(nowISO))/DAY<=15) msg=`Recorda: de l'1 al 20 d'${p.nom.toLowerCase()} has de liquidar la taxa turística (${p.txt(yy)}).`;
+      else if(nowISO>e&&yy===y&&mOf(nowISO)===mOf(s)) msg=`El termini per liquidar la taxa turística d'${p.nom.toLowerCase()} va acabar el dia 20. Anota-la quan l'hagis pagat.`; }
+    $('taxBox').innerHTML=msg?`<div class="remind"><span>${esc(msg)}</span><button class="btn ghost" id="goTax">Anota-la</button></div>`:''; }
   $('mtitle').textContent=`Mes a mes · ${year}`;
   M=c.m; draw(); mtable(c); tools(); list();
   ['sName','sReg','sCap','sCA','sCB'].forEach((id,i)=>{const k=['name','reg','cap','cA','cB'][i];if(document.activeElement!==$(id))$(id).value=st[k]??''});
@@ -447,7 +473,7 @@ function mtable(c){
 /* ---------- registre ---------- */
 function tools(){
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.t===tab));
-  const fis=tab==='F';
+  const fis=tab==='F'||tab==='T';
   ['q','f1','f2','addX'].forEach(id=>$(id).hidden=fis);
   $('recB').hidden=tab!=='E';
   const f1=$('f1').value;
@@ -477,6 +503,7 @@ function moreBtn(n){ return n>0?`<button class="btn ghost more" id="more" style=
 function list(){
   const q=$('q').value.trim().toLowerCase(), f1=$('f1').value, f2=$('f2').value, has=s=>!q||s.toLowerCase().includes(q);
   if(tab==='F'){ fiscal(); return; }
+  if(tab==='T'){ taxTab(); return; }
   if(tab==='B'){
     const bm=b=>yOf(b.in)===year?mOf(b.in):0;
     let rows=S.B.filter(b=>yOf(b.in)===year||(yOf(b.out)===year&&b.out.slice(5)!=='01-01'));
@@ -487,10 +514,10 @@ function list(){
     const pend=rows.filter(b=>b.estat==='pendent').reduce((s,b)=>s+net(b),0);
     $('stats').innerHTML=stat('Reserves',`${A.length}${rows.length>A.length?` + ${rows.length-A.length} canc.`:''}`)+stat('Nits',`${n}`)+stat('Estada mitjana',A.length?(n/A.length).toLocaleString('ca-ES',{maximumFractionDigits:1})+' nits':'—')
       +stat('Ingrés brut',eur(gross))+stat('Comissions',eur(com))+stat('Net',eur(gross-com),1)+stat('Pendent de cobrar',eur(pend),pend>0)
-      +stat('Taxa turística',eur2(rows.reduce((s,b)=>s+taxOf(b),0)));
-    const g=grouped(rows,bm,9,b=>`<tr data-b="${esc(b.id)}" tabindex="0" class="${act(b)?'':'can'}"><td class="dt">${fd(b.in)} → ${fd(b.out)}</td><td>${esc(b.hoste)}${b.pais?`<span class="sub2">${esc(b.pais)}</span>`:''}</td><td><span class="chip" style="--c:var(${CH[b.canal]||'--alt'})">${esc(b.canal)}</span></td><td><span class="chip ${EST[b.estat][1]}">${EST[b.estat][0]}</span></td><td class="n lbl">${act(b)?nights(b):'—'}</td><td class="n hm">${eur2(num(b.imp))}</td><td class="n hm">${eur2(num(b.com))}</td><td class="n pr"><b>${eur2(net(b))}</b></td><td class="n hm">${eur2(taxOf(b))}</td></tr>`,
+;
+    const g=grouped(rows,bm,8,b=>`<tr data-b="${esc(b.id)}" tabindex="0" class="${act(b)?'':'can'}"><td class="dt">${fd(b.in)} → ${fd(b.out)}</td><td>${esc(b.hoste)}${b.pais?`<span class="sub2">${esc(b.pais)}</span>`:''}</td><td><span class="chip" style="--c:var(${CH[b.canal]||'--alt'})">${esc(b.canal)}</span></td><td><span class="chip ${EST[b.estat][1]}">${EST[b.estat][0]}</span></td><td class="n lbl">${act(b)?nights(b):'—'}</td><td class="n hm">${eur2(num(b.imp))}</td><td class="n hm">${eur2(num(b.com))}</td><td class="n pr"><b>${eur2(net(b))}</b></td></tr>`,
       r=>{const a=r.filter(act);return `${pl(a.length,'reserva','reserves')} · ${pl(a.reduce((s,b)=>s+nights(b),0),'nit','nits')} · ${eur(r.reduce((s,b)=>s+net(b),0))} nets`});
-    $('list').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Dates</th><th>Hoste</th><th>Canal</th><th>Estat</th><th class="n">Nits</th><th class="n hm">Import</th><th class="n hm">Comissió</th><th class="n">Net</th><th class="n hm">Taxa</th></tr></thead><tbody>${g.html}</tbody><tfoot><tr><td>${pl(rows.length,'reserva','reserves')}</td><td></td><td></td><td></td><td class="n">${n}</td><td class="n hm">${eur(gross)}</td><td class="n hm">${eur(com)}</td><td class="n">${eur(gross-com)}</td><td class="n hm">${eur2(rows.reduce((s,b)=>s+taxOf(b),0))}</td></tr></tfoot></table>${moreBtn(g.more)}`
+    $('list').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Dates</th><th>Hoste</th><th>Canal</th><th>Estat</th><th class="n">Nits</th><th class="n hm">Import</th><th class="n hm">Comissió</th><th class="n">Net</th></tr></thead><tbody>${g.html}</tbody><tfoot><tr><td>${pl(rows.length,'reserva','reserves')}</td><td></td><td></td><td></td><td class="n">${n}</td><td class="n hm">${eur(gross)}</td><td class="n hm">${eur(com)}</td><td class="n">${eur(gross-com)}</td></tr></tfoot></table>${moreBtn(g.more)}`
       :`<div class="empty">${q||f1||f2?'Cap reserva coincideix amb el filtre.':'Cap reserva aquest any. Afegeix-ne una amb «+ Reserva».'}</div>`;
   }else if(tab==='E'){
     let rows=S.E.filter(e=>yOf(e.data)===year);
@@ -516,21 +543,64 @@ function list(){
   }
 }
 function fq(){
-  const Q=Array.from({length:5},()=>({b:0,o:0,com:0,ded:0,iva:0,nd:0,tax:0,n:0}));
+  const Q=Array.from({length:5},()=>({b:0,o:0,com:0,ded:0,iva:0,nd:0,n:0}));
   const add=(i,k,v)=>{Q[i][k]+=v;Q[4][k]+=v};
-  for(const b of S.B){ if(yOf(b.in)!==year) continue; const q=Math.floor(mOf(b.in)/3); add(q,'b',num(b.imp)); add(q,'com',num(b.com)); add(q,'tax',taxOf(b)); if(act(b)) add(q,'n',nights(b)); }
+  for(const b of S.B){ if(yOf(b.in)!==year) continue; const q=Math.floor(mOf(b.in)/3); add(q,'b',num(b.imp)); add(q,'com',num(b.com)); if(act(b)) add(q,'n',nights(b)); }
   for(const i of S.I){ if(yOf(i.data)!==year) continue; add(Math.floor(mOf(i.data)/3),'o',num(i.imp)); }
   for(const e of S.E){ if(yOf(e.data)!==year) continue; const q=Math.floor(mOf(e.data)/3); if(e.ded){add(q,'ded',num(e.imp));add(q,'iva',quota(e))} else add(q,'nd',num(e.imp)); }
   return Q;
 }
 function fiscal(){
   const Q=fq(), T=Q[4], rend=x=>x.b+x.o-x.com-x.ded;
-  $('stats').innerHTML=stat('Ingressos íntegres',eur2(T.b+T.o))+stat('Comissions i despeses deduïbles',eur2(T.ded+T.com))+stat('Rendiment net',eur2(rend(T)),1)+stat('Taxa turística a liquidar',eur2(T.tax));
-  const R=[['Ingressos per reserves','b'],['Altres ingressos','o'],['Total ingressos íntegres',x=>x.b+x.o,'tot'],['Comissions de plataformes','com'],['Despeses deduïbles','ded'],["  de les quals, IVA suportat",'iva','sep'],['Rendiment net',rend,'tot'],['Despeses no deduïbles','nd','sep'],['Taxa turística cobrada','tax','sep'],['Nits ocupades','n','sep']];
+  $('stats').innerHTML=stat('Ingressos íntegres',eur2(T.b+T.o))+stat('Comissions i despeses deduïbles',eur2(T.ded+T.com))+stat('Rendiment net',eur2(rend(T)),1);
+  const R=[['Ingressos per reserves','b'],['Altres ingressos','o'],['Total ingressos íntegres',x=>x.b+x.o,'tot'],['Comissions de plataformes','com'],['Despeses deduïbles','ded'],["  de les quals, IVA suportat",'iva','sep'],['Rendiment net',rend,'tot'],['Despeses no deduïbles','nd','sep'],['Nits ocupades','n','sep']];
   const v=(x,f)=>typeof f==='function'?f(x):x[f];
   $('list').innerHTML=`<table class="ftab"><thead><tr><th>${year}</th><th class="n">1r trim.</th><th class="n">2n trim.</th><th class="n">3r trim.</th><th class="n">4t trim.</th><th class="n">Any</th></tr></thead><tbody>${R.map(([l,f,c])=>`<tr class="${c||''}" style="cursor:default"><td>${esc(l)}</td>${Q.map(x=>`<td class="n">${f==='n'?x.n:eur2(v(x,f))}</td>`).join('')}</tr>`).join('')}</tbody></table>
   <p class="note mt">Orientatiu. Les reserves compten per data d'entrada, les cancel·lades només per l'import cobrat. Confirma el tractament fiscal amb la gestoria.</p>
-  <button class="btn ghost mt" id="fcopy">Copia per a la gestoria</button>`;
+  <div class="acts mt"><button class="btn solid" id="fxls">Descarrega l'Excel per al gestor</button><button class="btn ghost" id="fcopy">Copia el resum</button></div>`;
+}
+
+/* ---------- taxa turística ---------- */
+function taxTab(){
+  const L=TPER.map(p=>({p,...tState(year,p)})), paid=L.reduce((s,x)=>s+num(x.r.imp),0);
+  $('stats').innerHTML=stat(`Liquidat el ${year}`,eur2(paid),1)+stat('Liquidacions fetes',`${L.filter(x=>x.st==='ok').length} de 2`);
+  $('list').innerHTML=`<div class="tcards">${L.map(({p,k,r,st,lbl})=>`<div class="tcard">
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:start;flex-wrap:wrap"><h3>${p.nom} ${year}</h3><span class="chip ${st}">${esc(lbl)}</span></div>
+    <div class="tbig">Termini: <b>de l'1 al 20 d'${p.nom.toLowerCase()}</b><br>Inclou les ${esc(p.txt(year))}<br>Nits ocupades en aquest període: <b>${nightsBetween(p.from(year),p.to(year))}</b></div>
+    <div class="row2"><label>Import pagat (€)<input type="number" step="0.01" min="0" data-tk="${k}" data-f="imp" value="${esc(r.imp??'')}"></label><label>Data de pagament<input type="date" data-tk="${k}" data-f="data" value="${esc(r.data??'')}"></label></div>
+  </div>`).join('')}</div><p class="note mt">Anota l'import quan l'hagis liquidat. Es desa sol. La taxa no compta com a ingrés ni com a despesa del pis.</p>`;
+}
+function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>ko(new Error('net'));document.head.appendChild(s)})}
+async function excel(){
+  let X; try{X=await loadXLSX()}catch(e){toast("Cal connexió a internet per crear l'Excel",false);return}
+  const y=year, dt=s=>{if(!s)return '';const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)}, st=S.settings, wb=X.utils.book_new();
+  const MON='#,##0.00 "€"', fmt=(ws,cols,from,to,z)=>{for(let r=from;r<=to;r++)for(const c of cols){const a=X.utils.encode_cell({r,c});if(ws[a])ws[a].z=z}};
+  // Ingressos
+  const inc=[...S.B.filter(b=>yOf(b.in)===y&&(act(b)||num(b.imp)>0)).map(b=>[dt(b.in),act(b)?'Reserva':'Cancel·lació (import retingut)',b.hoste,b.pais,b.canal,dt(b.in),dt(b.out),act(b)?nights(b):0,num(b.imp),num(b.com),net(b),EST[b.estat][0],dt(b.cobrat),b.metode]),
+    ...S.I.filter(i=>yOf(i.data)===y).map(i=>[dt(i.data),i.tipus||'Altres ingressos',i.concepte,'','','','','',num(i.imp),0,num(i.imp),'','',''])].sort((a,b)=>a[0]-b[0]);
+  const hI=['Data','Tipus','Hoste / concepte','País','Canal','Entrada','Sortida','Nits','Import brut','Comissió plataforma','Import net','Estat','Data de cobrament','Forma de cobrament'];
+  const nI=inc.length, wsI=X.utils.aoa_to_sheet([hI,...inc,['TOTAL','','','','','','','',{f:`SUM(I2:I${nI+1})`},{f:`SUM(J2:J${nI+1})`},{f:`SUM(K2:K${nI+1})`}]],{cellDates:true,dateNF:'dd/mm/yyyy'});
+  fmt(wsI,[8,9,10],1,nI+1,MON); fmt(wsI,[0,5,6,12],1,nI,'dd/mm/yyyy');
+  wsI['!cols']=[12,26,24,14,11,12,12,6,13,13,13,16,14,22].map(w=>({wch:w})); wsI['!autofilter']={ref:`A1:N${nI+1}`};
+  // Despeses deduïbles
+  const ex=S.E.filter(e=>yOf(e.data)===y&&e.ded).sort((a,b)=>a.data<b.data?-1:1).map(e=>[dt(e.data),e.concepte,e.prov,e.cat,Math.round(base(e)*100)/100,num(e.iva)/100,Math.round(quota(e)*100)/100,num(e.imp),e.metode,e.pagada?'Sí':'No',e.notes]);
+  const hE=['Data','Concepte','Proveïdor','Categoria','Base imposable','IVA %','Quota IVA','Total','Forma de pagament','Pagada','Notes'];
+  const nE=ex.length, wsE=X.utils.aoa_to_sheet([hE,...ex,['TOTAL','','','',{f:`SUM(E2:E${nE+1})`},'',{f:`SUM(G2:G${nE+1})`},{f:`SUM(H2:H${nE+1})`}]],{cellDates:true,dateNF:'dd/mm/yyyy'});
+  fmt(wsE,[4,6,7],1,nE+1,MON); fmt(wsE,[5],1,nE,'0%'); fmt(wsE,[0],1,nE,'dd/mm/yyyy');
+  wsE['!cols']=[12,34,22,22,14,7,12,12,18,8,30].map(w=>({wch:w})); wsE['!autofilter']={ref:`A1:K${nE+1}`};
+  // Resum
+  const Q=fq(), row=(l,f)=>[l,...Q.map(x=>Math.round(f(x)*100)/100)];
+  const R=[[`${st.name||'La Caseta'} · Habitatge d'ús turístic`],[st.reg?`Registre: ${st.reg}`:''],[`Exercici ${y}`],[],
+    ['Concepte','1r trimestre','2n trimestre','3r trimestre','4t trimestre','Total any'],
+    row('Ingressos per reserves (brut)',x=>x.b),row('Altres ingressos',x=>x.o),row('Total ingressos',x=>x.b+x.o),
+    row('Comissions de plataformes',x=>x.com),row('Despeses deduïbles (IVA inclòs)',x=>x.ded),row('   de les quals, IVA suportat',x=>x.iva),
+    row('Rendiment net',x=>x.b+x.o-x.com-x.ded),[],
+    ['Taxa turística liquidada',...TPER.map(p=>`${p.nom}: ${num((S.tax[`${y}-${p.m}`]||{}).imp).toFixed(2).replace('.',',')} €`)],[],
+    ["Les reserves s'imputen per data d'entrada. Detall a les fulles «Ingressos» i «Despeses deduïbles»."]];
+  const wsR=X.utils.aoa_to_sheet(R); fmt(wsR,[1,2,3,4,5],5,11,MON); wsR['!cols']=[{wch:34},{wch:14},{wch:14},{wch:14},{wch:14},{wch:14}];
+  X.utils.book_append_sheet(wb,wsR,'Resum'); X.utils.book_append_sheet(wb,wsI,'Ingressos'); X.utils.book_append_sheet(wb,wsE,'Despeses deduïbles');
+  const out=X.write(wb,{bookType:'xlsx',type:'array'}), name=`La Caseta - comptes ${y}.xlsx`;
+  download(name,out,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')?toast(`${name} descarregat`,false):toast("No s'ha pogut descarregar",false);
 }
 
 /* ---------- formularis ---------- */
@@ -547,12 +617,11 @@ function openDlg(kind,id,dup){
   $('dt').textContent=dup?'Duplica':(o?T[1]:T[0]);
   const def=yOf(nowISO)===year?nowISO:`${year}-01-01`;
   if(kind==='B'){
-    const b=src?{...src}:{hoste:'',canal:'Airbnb',in:def,out:iso(D(def)+2*DAY),imp:'',com:'',taxa:'',estat:'pendent',cobrat:'',metode:METB[0],pais:''};
+    const b=src?{...src}:{hoste:'',canal:'Airbnb',in:def,out:iso(D(def)+2*DAY),imp:'',com:'',estat:'pendent',cobrat:'',metode:METB[0],pais:''};
     $('frm').innerHTML=G('Hoste')+F('hoste','Nom',b.hoste,'text','required placeholder="Nom o família"')+F('pais','País',b.pais,'text','list="paisos"')
       +G('Estada')+F('in','Entrada',b.in,'date','required')+F('out','Sortida',b.out,'date','required')
       +G('Diners')+SEL('canal','Canal',Object.keys(CH),b.canal)+F('imp','Import total cobrat (€)',b.imp,'number','step="0.01" min="0" required')
       +`<label>Comissió del canal (€)<input name="com" type="number" step="0.01" min="0" value="${esc(b.com)}" data-auto="${src?'0':'1'}"><span class="hint" id="comh"></span></label>`
-      +F('taxa','Taxa turística cobrada (€)',b.taxa,'number','step="0.01" min="0"')
       +SEL('estat','Estat',Object.entries(EST).map(([k,v])=>[k,v[0]]),b.estat)+F('cobrat','Data de cobrament',b.cobrat,'date')+SEL('metode','Com es cobra',METB,b.metode)
       +`<div class="sum" id="bsum"></div>`
       +`<datalist id="paisos">${['Espanya','França','Alemanya','Regne Unit','Itàlia','Països Baixos','Bèlgica','Portugal','Suïssa','Estats Units','Irlanda','Suècia','Noruega'].map(p=>`<option value="${p}">`).join('')}</datalist>`;
@@ -581,7 +650,7 @@ function sums(){
     const pct={Airbnb:num(S.settings.cA),Booking:num(S.settings.cB)}[E.canal.value]||0;
     if(E.com.dataset.auto==='1'&&E.imp.value) E.com.value=(Math.round(num(E.imp.value)*pct)/100).toFixed(2);
     $('comh').textContent=pct?`Suggerit: ${pct}% de l'import`:'';
-    const b={id:editing.id,in:E.in.value,out:E.out.value,imp:E.imp.value,com:E.com.value,taxa:E.taxa.value,estat:E.estat.value}, n=b.in&&b.out?nights(b):0;
+    const b={id:editing.id,in:E.in.value,out:E.out.value,imp:E.imp.value,com:E.com.value,estat:E.estat.value}, n=b.in&&b.out?nights(b):0;
     const clash=n&&act(b)&&S.B.find(x=>x.id!==editing.id&&act(x)&&x.in<b.out&&b.in<x.out);
     const le=editing.id?linkedE(editing.id):0, li=editing.id?linkedI(editing.id):0;
     $('bsum').innerHTML=n?`<span><b>${n}</b> nits</span><span>Net <b>${eur2(net(b))}</b></span><span>Per nit <b>${eur2(net(b)/n)}</b></span>${li?`<span>Extres <b>${eur2(li)}</b></span>`:''}${le?`<span>Despeses vinculades <b>${eur2(le)}</b></span>`:''}${li||le?`<span>Resultat de l'estada <b>${eur2(net(b)+li-le)}</b></span>`:''}${clash?`<span class="warn">Se solapa amb ${esc(clash.hoste)}</span>`:''}`
@@ -593,7 +662,7 @@ function sums(){
 }
 function submit(){
   const f=$('frm'); if(!f.reportValidity()) return; const v=Object.fromEntries(new FormData(f)), k=editing.kind;
-  if(k==='B'){ if(nights(v)<1&&v.estat!=='cancel'){sums();return} ['imp','com','taxa'].forEach(x=>v[x]=num(v[x])); if(v.estat==='cobrada'&&!v.cobrat) v.cobrat=nowISO; }
+  if(k==='B'){ if(nights(v)<1&&v.estat!=='cancel'){sums();return} ['imp','com'].forEach(x=>v[x]=num(v[x])); if(v.estat==='cobrada'&&!v.cobrat) v.cobrat=nowISO; }
   if(k==='E'){ v.imp=num(v.imp); v.iva=num(v.iva); v.ded=f.elements.ded.checked; v.pagada=f.elements.pagada.checked; }
   if(k==='I'){ v.imp=num(v.imp); }
   const arr={B:S.B,E:S.E,I:S.I}[k], i=arr.findIndex(x=>x.id===editing.id);
@@ -627,7 +696,7 @@ const csv=rows=>rows.map(r=>r.map(x=>{x=String(x??'');return /[";\n]/.test(x)?'"
 const dec=n=>num(n).toFixed(2).replace('.',',');
 async function exp(kind){
   let rows,name;
-  if(kind==='B'){name='reserves';rows=[['Hoste','País','Canal','Estat','Entrada','Sortida','Nits','Import','Comissió','Net','Taxa turística','Data cobrament','Forma de cobrament'],...S.B.filter(b=>yOf(b.in)===year).map(b=>[b.hoste,b.pais,b.canal,EST[b.estat][0],b.in,b.out,act(b)?nights(b):0,dec(b.imp),dec(b.com),dec(net(b)),dec(taxOf(b)),b.cobrat,b.metode])];}
+  if(kind==='B'){name='reserves';rows=[['Hoste','País','Canal','Estat','Entrada','Sortida','Nits','Import','Comissió','Net','Data cobrament','Forma de cobrament'],...S.B.filter(b=>yOf(b.in)===year).map(b=>[b.hoste,b.pais,b.canal,EST[b.estat][0],b.in,b.out,act(b)?nights(b):0,dec(b.imp),dec(b.com),dec(net(b)),b.cobrat,b.metode])];}
   else if(kind==='E'){name='despeses';rows=[['Data','Concepte','Proveïdor','Categoria','Import','Base','IVA %','Quota IVA','Deduïble','Pagada','Forma de pagament','Es repeteix','Reserva','Notes'],...S.E.filter(e=>yOf(e.data)===year).map(e=>[e.data,e.concepte,e.prov,e.cat,dec(e.imp),dec(base(e)),e.iva,dec(quota(e)),e.ded?'Sí':'No',e.pagada?'Sí':'No',e.metode,REC[e.rec]||'',bName(e.bid),e.notes])];}
   else{name='altres-ingressos';rows=[['Data','Concepte','Tipus','Import','Reserva','Notes'],...S.I.filter(i=>yOf(i.data)===year).map(i=>[i.data,i.concepte,i.tipus,dec(i.imp),bName(i.bid),i.notes])];}
   const data=csv(rows); name=`${name}-${year}.csv`;
@@ -638,12 +707,12 @@ function backup(){const d=new Date().toISOString().slice(0,10);download(`la-case
 function restore(f){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!Array.isArray(d.B)||!Array.isArray(d.E)||!d.settings)throw 0;const old=S;S=migrate(d);undo=()=>{S=old;applyPal();commit()};applyPal();commit();toast(`Còpia restaurada: ${d.B.length} reserves, ${d.E.length} despeses`)}catch(e){toast('Aquest fitxer no és una còpia vàlida',false)}};r.readAsText(f)}
 async function copyTxt(t,ok){try{await navigator.clipboard.writeText(t);toast(ok,false)}catch(e){toast("No s'ha pogut copiar",false)}}
 function copySum(){
-  const c=calc(year), t=`${S.settings.name} · ${year}\nIngressos nets: ${eur2(c.inc)}\nDespeses: ${eur2(c.exp)}\nBenefici: ${eur2(c.profit)}\nNits ocupades: ${c.n} (${Math.round(c.n/c.days*100)}%)\nTaxa turística cobrada: ${eur2(c.tax)}\n\nDespeses per categoria:\n`+Object.entries(c.cat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`- ${k}: ${eur2(v)}`).join('\n');
+  const c=calc(year), t=`${S.settings.name} · ${year}\nIngressos nets: ${eur2(c.inc)}\nDespeses: ${eur2(c.exp)}\nBenefici: ${eur2(c.profit)}\nNits ocupades: ${c.n} (${Math.round(c.n/c.days*100)}%)\nTaxa turística liquidada: ${eur2(c.tax)}\n\nDespeses per categoria:\n`+Object.entries(c.cat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`- ${k}: ${eur2(v)}`).join('\n');
   copyTxt(t,'Resum copiat');
 }
 function copyFiscal(){
   const Q=fq(), L=['1r trimestre','2n trimestre','3r trimestre','4t trimestre',`Total ${year}`];
-  const t=`${S.settings.name}${S.settings.reg?' ('+S.settings.reg+')':''} · Resum ${year}\n\n`+Q.map((x,i)=>`${L[i]}\n  Ingressos per reserves: ${eur2(x.b)}\n  Altres ingressos: ${eur2(x.o)}\n  Comissions de plataformes: ${eur2(x.com)}\n  Despeses deduïbles: ${eur2(x.ded)} (IVA suportat ${eur2(x.iva)})\n  Rendiment net: ${eur2(x.b+x.o-x.com-x.ded)}\n  Taxa turística cobrada: ${eur2(x.tax)}`).join('\n\n');
+  const t=`${S.settings.name}${S.settings.reg?' ('+S.settings.reg+')':''} · Resum ${year}\n\n`+Q.map((x,i)=>`${L[i]}\n  Ingressos per reserves: ${eur2(x.b)}\n  Altres ingressos: ${eur2(x.o)}\n  Comissions de plataformes: ${eur2(x.com)}\n  Despeses deduïbles: ${eur2(x.ded)} (IVA suportat ${eur2(x.iva)})\n  Rendiment net: ${eur2(x.b+x.o-x.com-x.ded)}`).join('\n\n');
   copyTxt(t,'Resum fiscal copiat');
 }
 
@@ -655,7 +724,7 @@ function applyPal(){const k=S.settings.pal||'vi';document.documentElement.datase
 /* ---------- esdeveniments ---------- */
 $('yprev').onclick=()=>{year--;render()}; $('ynext').onclick=()=>{year++;render()};
 $('addB').onclick=()=>openDlg('B'); $('addE').onclick=()=>openDlg('E'); $('addX').onclick=()=>openDlg(tab);
-document.querySelector('.tabs').onclick=e=>{const t=e.target.closest('[data-t]');if(!t)return;tab=t.dataset.t;showAll=false;$('f2').value='';history.replaceState(null,'',{B:'#reserves',E:'#despeses',I:'#ingressos',F:'#fiscal'}[tab]);tools();list()};
+document.querySelector('.tabs').onclick=e=>{const t=e.target.closest('[data-t]');if(!t)return;tab=t.dataset.t;showAll=false;$('f2').value='';history.replaceState(null,'',{B:'#reserves',E:'#despeses',I:'#ingressos',F:'#fiscal',T:'#taxa'}[tab]);tools();list()};
 $('q').oninput=()=>{showAll=false;list()}; $('f1').onchange=()=>{showAll=false;tools();list()}; $('f2').onchange=()=>{showAll=false;list()};
 $('recB').onclick=addRecurring;
 $('mtB').onclick=()=>{const h=$('mtab').hidden=!$('mtab').hidden;$('mtB').setAttribute('aria-expanded',!h);$('mtB').textContent=h?'Mostra la taula per mesos':'Amaga la taula'};
@@ -663,9 +732,14 @@ $('grid').onclick=e=>{const b=e.target.closest('[data-b]');if(b)openDlg('B',b.da
 const rowOpen=e=>{
   if(e.type==='click'&&e.target.id==='more'){showAll=true;list();return}
   if(e.type==='click'&&e.target.id==='fcopy'){copyFiscal();return}
+  if(e.type==='click'&&e.target.id==='fxls'){excel();return}
   const r=e.target.closest('tr[data-b],tr[data-e],tr[data-i]');if(!r)return;if(e.type==='keydown'&&e.key!=='Enter')return;
   r.dataset.b?openDlg('B',r.dataset.b):r.dataset.e?openDlg('E',r.dataset.e):openDlg('I',r.dataset.i)};
 $('list').onclick=rowOpen; $('list').onkeydown=rowOpen;
+$('list').onchange=e=>{const t=e.target.dataset;if(!t.tk)return;const r=S.tax[t.tk]||(S.tax[t.tk]={});r[t.f]=t.f==='imp'?(e.target.value===''?'':num(e.target.value)):e.target.value;
+  if(t.f==='imp'&&r.imp!==''&&!r.data){r.data=nowISO} if(r.imp===''&&!r.data)delete S.tax[t.tk]; commit();};
+$('taxBox').onclick=e=>{if(e.target.id!=='goTax')return;year=yOf(nowISO)+(mOf(nowISO)>=10?1:0);if(mOf(nowISO)>=3&&mOf(nowISO)<=9)year=yOf(nowISO);tab='T';history.replaceState(null,'','#taxa');render();$('reg').scrollIntoView({behavior:'smooth'})};
+$('xlsB').onclick=excel;
 $('frm').oninput=e=>{if(e.target.name==='com')e.target.dataset.auto='0';sums()};
 $('frm').onchange=e=>{if(e.target.name==='estat'&&e.target.value==='cobrada'&&!$('frm').elements.cobrat.value)$('frm').elements.cobrat.value=nowISO;sums()};
 $('frm').onsubmit=e=>{e.preventDefault();submit()};
