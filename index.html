@@ -256,7 +256,6 @@ tr.can td{color:var(--mut)}
       <div class="form" style="margin-top:14px">
         <label>Nom de l'habitatge<input id="sName"></label>
         <label>Núm. de registre (HUT)<input id="sReg" placeholder="HUTT-000000"></label>
-        <label>Taxa turística (€ per persona i nit)<input id="sTax" type="number" step="0.01" min="0"><span class="hint">Comprova l'import vigent per al teu municipi.</span></label>
         <label>Places<input id="sCap" type="number" min="1"></label>
         <label>Comissió Airbnb (%)<input id="sCA" type="number" step="0.1" min="0"></label>
         <label>Comissió Booking (%)<input id="sCB" type="number" step="0.1" min="0"></label>
@@ -306,8 +305,8 @@ const fd = s => s ? `${+s.slice(8,10)} ${MES[mOf(s)]}` : '';
 /* ---------- dades ---------- */
 function migrate(s){
   s.v=2; s.I=s.I||[]; s.B=s.B||[]; s.E=s.E||[]; s.settings=s.settings||{};
-  s.B.forEach(b=>{ if(!b.estat) b.estat=b.out<=nowISO?'cobrada':'pendent'; b.menors=num(b.menors); b.neteja=num(b.neteja); b.valor=num(b.valor);
-    ['cobrat','metode','codi','pais','contacte','reservat','notes'].forEach(k=>b[k]=b[k]||''); });
+  s.B.forEach(b=>{ if(!b.estat) b.estat=b.out<=nowISO?'cobrada':'pendent'; if(b.taxa===undefined) b.taxa=b.estat==='cancel'?0:Math.round(Math.max(0,num(b.pers)-num(b.menors))*Math.max(0,Math.round((D(b.out)-D(b.in))/DAY))*num(s.settings.tax??1)*100)/100;
+    ['cobrat','metode','pais'].forEach(k=>b[k]=b[k]||''); });
   s.E.forEach(e=>{ if(e.iva===undefined) e.iva=0; if(e.ded===undefined) e.ded=true; if(e.pagada===undefined) e.pagada=true;
     ['prov','metode','rec','bid','notes'].forEach(k=>e[k]=e[k]||''); });
   s.I.forEach(i=>{ ['tipus','bid','notes'].forEach(k=>i[k]=i[k]||''); });
@@ -347,7 +346,7 @@ function commit(){render();save()}
 const nights=b=>Math.max(0,Math.round((D(b.out)-D(b.in))/DAY));
 const net=b=>num(b.imp)-num(b.com);
 const act=b=>b.estat!=='cancel';
-const taxOf=b=>act(b)?Math.max(0,num(b.pers)-num(b.menors))*nights(b)*num(S.settings.tax):0;
+const taxOf=b=>act(b)?num(b.taxa):0;
 const bName=id=>{const b=S.B.find(x=>x.id===id);return b?`${b.hoste} (${fd(b.in)})`:''};
 const linkedE=id=>S.E.filter(e=>e.bid===id).reduce((s,e)=>s+num(e.imp),0);
 const linkedI=id=>S.I.filter(i=>i.bid===id).reduce((s,i)=>s+num(i.imp),0);
@@ -414,7 +413,7 @@ function render(){
   $('sampleBox').innerHTML=S.sample?`<div class="sample"><span>Ara veus <b>dades d'exemple</b> d'un any inventat. Esborra-les quan vulguis començar amb les teves.</span><button class="btn ghost" id="clr">Esborra l'exemple</button></div>`:'';
   $('mtitle').textContent=`Mes a mes · ${year}`;
   M=c.m; draw(); mtable(c); tools(); list();
-  ['sName','sReg','sTax','sCap','sCA','sCB'].forEach((id,i)=>{const k=['name','reg','tax','cap','cA','cB'][i];if(document.activeElement!==$(id))$(id).value=st[k]??''});
+  ['sName','sReg','sCap','sCA','sCB'].forEach((id,i)=>{const k=['name','reg','cap','cA','cB'][i];if(document.activeElement!==$(id))$(id).value=st[k]??''});
 }
 
 const svg=$('msvg');
@@ -458,7 +457,7 @@ function tools(){
   if(tab==='E') o=[['','Totes les despeses'],...CATS.map(k=>['k:'+k,k]),['p','Pendents de pagar'],['n','No deduïbles'],['r','Recurrents']];
   if(tab==='I') o=[['','Tots els tipus'],...ITIPUS.map(k=>['t:'+k,k])];
   $('f2').innerHTML=o.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join(''); $('f2').value=o.some(x=>x[0]===f2)?f2:'';
-  $('q').placeholder={B:'Cerca hoste, país, codi…',E:'Cerca concepte, proveïdor…',I:'Cerca concepte…'}[tab]||'';
+  $('q').placeholder={B:'Cerca hoste o país…',E:'Cerca concepte, proveïdor…',I:'Cerca concepte…'}[tab]||'';
   $('addX').textContent={B:'+ Reserva',E:'+ Despesa',I:'+ Ingrés'}[tab]||'';
   const fm=$('f1').value; $('recB').textContent=`Afegeix les fixes de ${fm===''?MESL[new Date().getMonth()]:MESL[+fm]}`;
 }
@@ -483,16 +482,15 @@ function list(){
     let rows=S.B.filter(b=>yOf(b.in)===year||(yOf(b.out)===year&&b.out.slice(5)!=='01-01'));
     if(f1!=='') rows=rows.filter(b=>bm(b)===+f1);
     if(f2.startsWith('c:')) rows=rows.filter(b=>b.canal===f2.slice(2)); if(f2.startsWith('e:')) rows=rows.filter(b=>b.estat===f2.slice(2));
-    rows=rows.filter(b=>has(`${b.hoste} ${b.canal} ${b.pais} ${b.codi} ${b.notes} ${b.contacte}`)).sort((a,b)=>a.in<b.in?1:-1);
+    rows=rows.filter(b=>has(`${b.hoste} ${b.canal} ${b.pais}`)).sort((a,b)=>a.in<b.in?1:-1);
     const A=rows.filter(act), n=A.reduce((s,b)=>s+nights(b),0), gross=rows.reduce((s,b)=>s+num(b.imp),0), com=rows.reduce((s,b)=>s+num(b.com),0);
-    const pend=rows.filter(b=>b.estat==='pendent').reduce((s,b)=>s+net(b),0), vals=A.filter(b=>b.valor), ant=A.filter(b=>b.reservat);
+    const pend=rows.filter(b=>b.estat==='pendent').reduce((s,b)=>s+net(b),0);
     $('stats').innerHTML=stat('Reserves',`${A.length}${rows.length>A.length?` + ${rows.length-A.length} canc.`:''}`)+stat('Nits',`${n}`)+stat('Estada mitjana',A.length?(n/A.length).toLocaleString('ca-ES',{maximumFractionDigits:1})+' nits':'—')
       +stat('Ingrés brut',eur(gross))+stat('Comissions',eur(com))+stat('Net',eur(gross-com),1)+stat('Pendent de cobrar',eur(pend),pend>0)
-      +stat('Valoració mitjana',vals.length?(vals.reduce((s,b)=>s+b.valor,0)/vals.length).toLocaleString('ca-ES',{maximumFractionDigits:1})+' ★':'—')
-      +stat('Antelació mitjana',ant.length?Math.round(ant.reduce((s,b)=>s+(D(b.in)-D(b.reservat))/DAY,0)/ant.length)+' dies':'—');
-    const g=grouped(rows,bm,10,b=>`<tr data-b="${esc(b.id)}" tabindex="0" class="${act(b)?'':'can'}"><td class="dt">${fd(b.in)} → ${fd(b.out)}</td><td>${esc(b.hoste)}${b.pais||b.codi?`<span class="sub2">${esc([b.pais,b.codi].filter(Boolean).join(' · '))}</span>`:''}</td><td><span class="chip" style="--c:var(${CH[b.canal]||'--alt'})">${esc(b.canal)}</span></td><td><span class="chip ${EST[b.estat][1]}">${EST[b.estat][0]}</span></td><td class="n lbl">${act(b)?nights(b):'—'}</td><td class="n hm">${esc(b.pers)}</td><td class="n hm">${eur2(num(b.imp))}</td><td class="n hm">${eur2(num(b.com))}</td><td class="n pr"><b>${eur2(net(b))}</b></td><td class="n hm">${eur2(taxOf(b))}</td></tr>`,
+      +stat('Taxa turística',eur2(rows.reduce((s,b)=>s+taxOf(b),0)));
+    const g=grouped(rows,bm,9,b=>`<tr data-b="${esc(b.id)}" tabindex="0" class="${act(b)?'':'can'}"><td class="dt">${fd(b.in)} → ${fd(b.out)}</td><td>${esc(b.hoste)}${b.pais?`<span class="sub2">${esc(b.pais)}</span>`:''}</td><td><span class="chip" style="--c:var(${CH[b.canal]||'--alt'})">${esc(b.canal)}</span></td><td><span class="chip ${EST[b.estat][1]}">${EST[b.estat][0]}</span></td><td class="n lbl">${act(b)?nights(b):'—'}</td><td class="n hm">${eur2(num(b.imp))}</td><td class="n hm">${eur2(num(b.com))}</td><td class="n pr"><b>${eur2(net(b))}</b></td><td class="n hm">${eur2(taxOf(b))}</td></tr>`,
       r=>{const a=r.filter(act);return `${pl(a.length,'reserva','reserves')} · ${pl(a.reduce((s,b)=>s+nights(b),0),'nit','nits')} · ${eur(r.reduce((s,b)=>s+net(b),0))} nets`});
-    $('list').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Dates</th><th>Hoste</th><th>Canal</th><th>Estat</th><th class="n">Nits</th><th class="n hm">Pers.</th><th class="n hm">Import</th><th class="n hm">Comissió</th><th class="n">Net</th><th class="n hm">Taxa</th></tr></thead><tbody>${g.html}</tbody><tfoot><tr><td>${pl(rows.length,'reserva','reserves')}</td><td></td><td></td><td></td><td class="n">${n}</td><td class="hm"></td><td class="n hm">${eur(gross)}</td><td class="n hm">${eur(com)}</td><td class="n">${eur(gross-com)}</td><td class="n hm">${eur2(rows.reduce((s,b)=>s+taxOf(b),0))}</td></tr></tfoot></table>${moreBtn(g.more)}`
+    $('list').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Dates</th><th>Hoste</th><th>Canal</th><th>Estat</th><th class="n">Nits</th><th class="n hm">Import</th><th class="n hm">Comissió</th><th class="n">Net</th><th class="n hm">Taxa</th></tr></thead><tbody>${g.html}</tbody><tfoot><tr><td>${pl(rows.length,'reserva','reserves')}</td><td></td><td></td><td></td><td class="n">${n}</td><td class="n hm">${eur(gross)}</td><td class="n hm">${eur(com)}</td><td class="n">${eur(gross-com)}</td><td class="n hm">${eur2(rows.reduce((s,b)=>s+taxOf(b),0))}</td></tr></tfoot></table>${moreBtn(g.more)}`
       :`<div class="empty">${q||f1||f2?'Cap reserva coincideix amb el filtre.':'Cap reserva aquest any. Afegeix-ne una amb «+ Reserva».'}</div>`;
   }else if(tab==='E'){
     let rows=S.E.filter(e=>yOf(e.data)===year);
@@ -549,16 +547,14 @@ function openDlg(kind,id,dup){
   $('dt').textContent=dup?'Duplica':(o?T[1]:T[0]);
   const def=yOf(nowISO)===year?nowISO:`${year}-01-01`;
   if(kind==='B'){
-    const b=src?{...src}:{hoste:'',canal:'Airbnb',in:def,out:iso(D(def)+2*DAY),pers:2,menors:0,imp:'',neteja:'',com:'',estat:'pendent',cobrat:'',metode:METB[0],codi:'',pais:'',contacte:'',reservat:nowISO,valor:0,notes:''};
+    const b=src?{...src}:{hoste:'',canal:'Airbnb',in:def,out:iso(D(def)+2*DAY),imp:'',com:'',taxa:'',estat:'pendent',cobrat:'',metode:METB[0],pais:''};
     $('frm').innerHTML=G('Hoste')+F('hoste','Nom',b.hoste,'text','required placeholder="Nom o família"')+F('pais','País',b.pais,'text','list="paisos"')
-      +F('contacte','Telèfon o correu',b.contacte)+F('codi','Codi de la reserva',b.codi,'text','placeholder="HM…, BK…"')
-      +G('Estada')+F('in','Entrada',b.in,'date','required')+F('out','Sortida',b.out,'date','required')+F('pers','Persones',b.pers,'number','min="1"')+F('menors','Menors de 17 anys',b.menors,'number','min="0"')
+      +G('Estada')+F('in','Entrada',b.in,'date','required')+F('out','Sortida',b.out,'date','required')
       +G('Diners')+SEL('canal','Canal',Object.keys(CH),b.canal)+F('imp','Import total cobrat (€)',b.imp,'number','step="0.01" min="0" required')
       +`<label>Comissió del canal (€)<input name="com" type="number" step="0.01" min="0" value="${esc(b.com)}" data-auto="${src?'0':'1'}"><span class="hint" id="comh"></span></label>`
-      +F('neteja','Neteja inclosa (€)',b.neteja,'number','step="0.01" min="0"')
-      +SEL('estat','Estat',Object.entries(EST).map(([k,v])=>[k,v[0]]),b.estat)+F('cobrat','Data de cobrament',b.cobrat,'date')+SEL('metode','Com es cobra',METB,b.metode,'full')
-      +G('Altres')+F('reservat','Data en què es va reservar',b.reservat,'date')+SEL('valor','Valoració de l\'hoste',[[0,'Sense valoració'],[5,'★★★★★'],[4,'★★★★'],[3,'★★★'],[2,'★★'],[1,'★']],b.valor)
-      +`<label class="full">Notes<textarea name="notes">${esc(b.notes)}</textarea></label><div class="sum" id="bsum"></div>`
+      +F('taxa','Taxa turística cobrada (€)',b.taxa,'number','step="0.01" min="0"')
+      +SEL('estat','Estat',Object.entries(EST).map(([k,v])=>[k,v[0]]),b.estat)+F('cobrat','Data de cobrament',b.cobrat,'date')+SEL('metode','Com es cobra',METB,b.metode)
+      +`<div class="sum" id="bsum"></div>`
       +`<datalist id="paisos">${['Espanya','França','Alemanya','Regne Unit','Itàlia','Països Baixos','Bèlgica','Portugal','Suïssa','Estats Units','Irlanda','Suècia','Noruega'].map(p=>`<option value="${p}">`).join('')}</datalist>`;
   }else if(kind==='E'){
     const e=src?{...src}:{data:def,concepte:'',cat:CATS[0],imp:'',prov:'',iva:21,ded:true,metode:METE[0],pagada:true,rec:'',bid:'',notes:''};
@@ -585,10 +581,10 @@ function sums(){
     const pct={Airbnb:num(S.settings.cA),Booking:num(S.settings.cB)}[E.canal.value]||0;
     if(E.com.dataset.auto==='1'&&E.imp.value) E.com.value=(Math.round(num(E.imp.value)*pct)/100).toFixed(2);
     $('comh').textContent=pct?`Suggerit: ${pct}% de l'import`:'';
-    const b={id:editing.id,in:E.in.value,out:E.out.value,pers:E.pers.value,menors:E.menors.value,imp:E.imp.value,com:E.com.value,estat:E.estat.value}, n=b.in&&b.out?nights(b):0;
+    const b={id:editing.id,in:E.in.value,out:E.out.value,imp:E.imp.value,com:E.com.value,taxa:E.taxa.value,estat:E.estat.value}, n=b.in&&b.out?nights(b):0;
     const clash=n&&act(b)&&S.B.find(x=>x.id!==editing.id&&act(x)&&x.in<b.out&&b.in<x.out);
-    const le=editing.id?linkedE(editing.id):0, li=editing.id?linkedI(editing.id):0, ant=E.reservat.value&&b.in?Math.round((D(b.in)-D(E.reservat.value))/DAY):null;
-    $('bsum').innerHTML=n?`<span><b>${n}</b> nits</span><span>Net <b>${eur2(net(b))}</b></span><span>Per nit <b>${eur2(net(b)/n)}</b></span><span>Taxa <b>${eur2(taxOf(b))}</b></span>${li?`<span>Extres <b>${eur2(li)}</b></span>`:''}${le?`<span>Despeses vinculades <b>${eur2(le)}</b></span>`:''}${li||le?`<span>Resultat de l'estada <b>${eur2(net(b)+li-le)}</b></span>`:''}${ant!==null&&ant>=0?`<span>Reservada amb <b>${ant}</b> dies d'antelació</span>`:''}${clash?`<span class="warn">Se solapa amb ${esc(clash.hoste)}</span>`:''}`
+    const le=editing.id?linkedE(editing.id):0, li=editing.id?linkedI(editing.id):0;
+    $('bsum').innerHTML=n?`<span><b>${n}</b> nits</span><span>Net <b>${eur2(net(b))}</b></span><span>Per nit <b>${eur2(net(b)/n)}</b></span>${li?`<span>Extres <b>${eur2(li)}</b></span>`:''}${le?`<span>Despeses vinculades <b>${eur2(le)}</b></span>`:''}${li||le?`<span>Resultat de l'estada <b>${eur2(net(b)+li-le)}</b></span>`:''}${clash?`<span class="warn">Se solapa amb ${esc(clash.hoste)}</span>`:''}`
       :`<span class="warn">La sortida ha de ser posterior a l'entrada</span>`;
   }else if(editing?.kind==='E'){
     const e={imp:E.imp.value,iva:E.iva.value};
@@ -597,7 +593,7 @@ function sums(){
 }
 function submit(){
   const f=$('frm'); if(!f.reportValidity()) return; const v=Object.fromEntries(new FormData(f)), k=editing.kind;
-  if(k==='B'){ if(nights(v)<1&&v.estat!=='cancel'){sums();return} ['imp','com','neteja'].forEach(x=>v[x]=num(v[x])); v.pers=num(v.pers)||1; v.menors=Math.min(num(v.menors),v.pers); v.valor=num(v.valor); if(v.estat==='cobrada'&&!v.cobrat) v.cobrat=nowISO; }
+  if(k==='B'){ if(nights(v)<1&&v.estat!=='cancel'){sums();return} ['imp','com','taxa'].forEach(x=>v[x]=num(v[x])); if(v.estat==='cobrada'&&!v.cobrat) v.cobrat=nowISO; }
   if(k==='E'){ v.imp=num(v.imp); v.iva=num(v.iva); v.ded=f.elements.ded.checked; v.pagada=f.elements.pagada.checked; }
   if(k==='I'){ v.imp=num(v.imp); }
   const arr={B:S.B,E:S.E,I:S.I}[k], i=arr.findIndex(x=>x.id===editing.id);
@@ -631,7 +627,7 @@ const csv=rows=>rows.map(r=>r.map(x=>{x=String(x??'');return /[";\n]/.test(x)?'"
 const dec=n=>num(n).toFixed(2).replace('.',',');
 async function exp(kind){
   let rows,name;
-  if(kind==='B'){name='reserves';rows=[['Hoste','País','Codi','Canal','Estat','Entrada','Sortida','Nits','Persones','Menors','Import','Neteja','Comissió','Net','Taxa turística','Data cobrament','Forma de cobrament','Data reserva','Valoració','Notes'],...S.B.filter(b=>yOf(b.in)===year).map(b=>[b.hoste,b.pais,b.codi,b.canal,EST[b.estat][0],b.in,b.out,act(b)?nights(b):0,b.pers,b.menors,dec(b.imp),dec(b.neteja),dec(b.com),dec(net(b)),dec(taxOf(b)),b.cobrat,b.metode,b.reservat,b.valor||'',b.notes])];}
+  if(kind==='B'){name='reserves';rows=[['Hoste','País','Canal','Estat','Entrada','Sortida','Nits','Import','Comissió','Net','Taxa turística','Data cobrament','Forma de cobrament'],...S.B.filter(b=>yOf(b.in)===year).map(b=>[b.hoste,b.pais,b.canal,EST[b.estat][0],b.in,b.out,act(b)?nights(b):0,dec(b.imp),dec(b.com),dec(net(b)),dec(taxOf(b)),b.cobrat,b.metode])];}
   else if(kind==='E'){name='despeses';rows=[['Data','Concepte','Proveïdor','Categoria','Import','Base','IVA %','Quota IVA','Deduïble','Pagada','Forma de pagament','Es repeteix','Reserva','Notes'],...S.E.filter(e=>yOf(e.data)===year).map(e=>[e.data,e.concepte,e.prov,e.cat,dec(e.imp),dec(base(e)),e.iva,dec(quota(e)),e.ded?'Sí':'No',e.pagada?'Sí':'No',e.metode,REC[e.rec]||'',bName(e.bid),e.notes])];}
   else{name='altres-ingressos';rows=[['Data','Concepte','Tipus','Import','Reserva','Notes'],...S.I.filter(i=>yOf(i.data)===year).map(i=>[i.data,i.concepte,i.tipus,dec(i.imp),bName(i.bid),i.notes])];}
   const data=csv(rows); name=`${name}-${year}.csv`;
@@ -678,7 +674,7 @@ $('ov').onclick=e=>{if(e.target===$('ov'))closeDlg()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&editing)closeDlg()});
 $('tund').onclick=()=>{if(undo){undo();undo=null}$('toast').classList.remove('on')};
 $('sampleBox').onclick=e=>{if(e.target.id!=='clr')return;const old=S;S={v:2,sample:false,settings:{...old.settings},B:[],E:[],I:[]};undo=()=>{S=old;commit()};year=new Date().getFullYear();commit();toast('Exemple esborrat')};
-const setMap={sName:'name',sReg:'reg',sTax:'tax',sCap:'cap',sCA:'cA',sCB:'cB'};
+const setMap={sName:'name',sReg:'reg',sCap:'cap',sCA:'cA',sCB:'cB'};
 Object.entries(setMap).forEach(([id,k])=>$(id).onchange=()=>{const v=$(id).value;S.settings[k]=$(id).type==='number'?+v:v;commit()});
 $('csvB').onclick=()=>exp('B'); $('csvE').onclick=()=>exp('E'); $('csvI').onclick=()=>exp('I'); $('copy').onclick=copySum;
 $('bkB').onclick=backup; $('bkR').onchange=e=>{const f=e.target.files[0];if(f)restore(f);e.target.value=''};
