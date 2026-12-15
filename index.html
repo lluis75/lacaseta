@@ -767,7 +767,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
   }).catch(()=>{});
 }
 $('updB').onclick=()=>location.reload();
-if(!('serviceWorker' in navigator)) $('chkB').onclick=()=>location.reload();
+if(!('serviceWorker' in navigator)||location.protocol!=='https:') $('chkB').onclick=()=>location.reload();
 }
 </script>
 </body>
