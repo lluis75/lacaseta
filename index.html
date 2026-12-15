@@ -281,12 +281,14 @@ tr.can td{color:var(--mut)}
         <button class="btn ghost" id="bkB">Fes còpia de seguretat</button>
         <label class="btn ghost" style="display:inline-flex;align-items:center;color:inherit;font-size:16px;font-weight:650;cursor:pointer">Restaura una còpia<input type="file" id="bkR" accept=".json,application/json" hidden></label>
       </div>
+      <p class="hint">Versió de l'app: 15 de desembre de 2026 · <button class="linkbtn" id="chkB" style="min-height:0">Busca actualitzacions</button></p>
       <p class="hint" id="exph">Les dades només es guarden en aquest dispositiu. Fes una còpia de seguretat de tant en tant.</p>
     </details>
   </div></section>
 </main>
 
 <div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><h2 id="dt"></h2><form class="form" id="frm"></form><div class="dacts" id="dacts"></div></div></div>
+<div class="remind" id="upd" style="position:fixed;left:12px;right:12px;bottom:16px;z-index:40;max-width:560px;margin:0 auto;display:none"><span>Hi ha una versió nova de l'app.</span><button class="btn solid" id="updB">Actualitza</button></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tund">Desfés</button></div>
 
 <script>
@@ -755,7 +757,17 @@ $('bkB').onclick=backup; $('bkR').onchange=e=>{const f=e.target.files[0];if(f)re
 $('palB').onclick=()=>{const on=$('pals').classList.toggle('on');$('palB').setAttribute('aria-expanded',on)};
 $('pals').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;S.settings.pal=b.dataset.p;applyPal();save()};
 applyPal(); status(); render(); save();
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)$('upd').style.display='flex'});
+  navigator.serviceWorker.register('sw.js').then(r=>{
+    const chk=()=>r.update().catch(()=>{});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});
+    $('chkB').onclick=()=>{chk();toast('Buscant actualitzacions…',false);setTimeout(()=>location.reload(),1500)};
+  }).catch(()=>{});
+}
+$('updB').onclick=()=>location.reload();
+if(!('serviceWorker' in navigator)) $('chkB').onclick=()=>location.reload();
 }
 </script>
 </body>
